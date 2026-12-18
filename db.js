@@ -342,7 +342,8 @@ function localAdapter() {
 function tursoAdapter(url, authToken) {
   // The web client talks to Turso over HTTPS and needs no native code, which suits Vercel.
   // A file: URL (used only for local testing of this adapter) needs the full Node client.
-  const { createClient } = require(url.startsWith('file:') ? '@libsql/client' : '@libsql/client/web');
+  // Written as two literal requires so Vercel's bundler sees and includes the library.
+  const { createClient } = url.startsWith('file:') ? require('@libsql/client') : require('@libsql/client/web');
   const c = createClient({ url, authToken });
   const rows = (r) => r.rows.map(row => Object.fromEntries(r.columns.map((col, i) => [col, row[i]])));
   return {
