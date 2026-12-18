@@ -1,0 +1,18 @@
+{
+  "name": "tristake-app",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Role-based prototype of the Tri-Stakeholder Family Business Adaptive Assignment (student, faculty, business owner) on SQLite (local) or Turso (Vercel).",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch-path=server.js --watch-path=db.js --watch-path=framework.js --no-warnings server.js --dev",
+    "start": "node --no-warnings server.js",
+    "reset": "node --no-warnings server.js --reset"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

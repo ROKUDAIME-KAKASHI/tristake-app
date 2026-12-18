@@ -1,0 +1,1379 @@
+{
+// =====================================================================
+// Tri-Stakeholder assignment · browser app (no framework, no build step)
+// Every value from the server is escaped with esc() before it joins HTML.
+// =====================================================================
+
+const S = {
+  config: null, me: null, students: [], detail: null, feed: [],
+  filter: 'all', search: '', sort: { key: 'name', dir: 1 },
+  navOpen: false, bellOpen: false, openTp: new Set()
+};
+const app = document.getElementById('app');
+const overlay = document.getElementById('overlay');
+let animate = true; // play entry animations on navigation, not after every save
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ROLE = { student: 'Student', faculty: 'Faculty mentor', owner: 'Business owner' };
+const CODE = { student: 'STU', faculty: 'FAC', owner: 'OWN' };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- icons
+const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const ICON = {
+  people: I('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  project: I('<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M9 21V9"/>'),
+  book: I('<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>'),
+  menu: I('<path d="M3 6h18M3 12h18M3 18h18"/>'),
+  search: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  bell: I('<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>'),
+  warn: I('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
+  lock: I('<rect x="3" y="11" width="18" height="11" rx="1"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  unlock: I('<rect x="3" y="11" width="18" height="11" rx="1"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'),
+  send: I('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
+  check: I('<path d="M20 6 9 17l-5-5"/>', 'stroke-width="3"'),
+  x: I('<path d="M18 6 6 18M6 6l12 12"/>'),
+  info: I('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  download: I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'),
+  print: I('<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
+  arrow: I('<path d="M5 12h14M13 5l7 7-7 7"/>'),
+  eye: I('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),
+  link: I('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+  upload: I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>'),
+  file: I('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>'),
+  trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
+  save: I('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>'),
+  shield: '<svg viewBox="0 0 44 44"><rect width="44" height="44" rx="4" fill="#0f8a4a"/><path d="M22 10l10 4.5v7c0 6.5-4.4 11-10 13-5.6-2-10-6.5-10-13v-7z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><path d="M17.5 22l3.2 3.2 5.8-6.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const LOGO = '<svg class="logo" viewBox="0 0 38 38"><rect width="38" height="38" rx="4" fill="#ffc21a"/><path d="M19 9l10 17H9z" fill="none" stroke="#14171c" stroke-width="2.6" stroke-linejoin="round"/><circle cx="19" cy="9" r="3" fill="#14171c"/><circle cx="9" cy="26" r="3" fill="#14171c"/><circle cx="29" cy="26" r="3" fill="#14171c"/></svg>';
+
+// ---------------------------------------------------------------- helpers
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method, credentials: 'same-origin',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function toast(msg, kind = 'ok', ms) {
+  const life = ms || (kind === 'err' ? 5000 : 2600);
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = `${kind === 'err' ? ICON.warn : kind === 'info' ? ICON.info : ICON.check}<span></span><button class="x" aria-label="Dismiss">×</button><i class="life" style="animation-duration:${life}ms"></i>`;
+  el.querySelector('span').textContent = msg;
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.querySelector('.x').onclick = close;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(close, life);
+}
+
+const initials = (name) => String(name || '').replace(/^(Dr\.|Prof\.)\s*/, '').split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase();
+const avatar = (name, role, cls = '') => `<span class="av ${role} ${cls}" aria-hidden="true">${esc(initials(name))}</span>`;
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+function ago(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 14) return `${Math.floor(s / 86400)}d ago`;
+  return fmtDate(iso);
+}
+const milestone = (key) => S.config.milestones.find(m => m.key === key);
+const comp = (id) => S.config.competencies.find(c => c.id === id);
+const anim = (i = 0) => animate ? ` rise" style="--i:${i}` : '';
+const rc = () => animate ? ' rise' : ''; // for elements that set their own style attribute
+
+// ---------------------------------------------------------------- dialogs
+function confirmDialog({ title, body, ok = 'Confirm', tone = 'primary', label = 'Please confirm' }) {
+  return new Promise(resolve => {
+    overlay.innerHTML = `<div class="scrim" data-close="1"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+      <div class="dh"><span class="label">${esc(label)}</span><h3 id="dlgT">${esc(title)}</h3></div>
+      <div class="db"><p style="margin-top:8px">${esc(body)}</p></div>
+      <div class="df"><button class="btn" data-r="0">Cancel</button><button class="btn ${tone}" data-r="1">${esc(ok)}</button></div>
+    </div></div>`;
+    const done = (v) => { overlay.innerHTML = ''; document.removeEventListener('keydown', key); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', key);
+    overlay.querySelector('[data-r="1"]').focus();
+    overlay.onclick = (e) => {
+      const b = e.target.closest('[data-r]');
+      if (b) return done(b.dataset.r === '1');
+      if (e.target.dataset.close) done(false);
+    };
+  });
+}
+
+// Command palette (Ctrl+K)
+function paletteItems() {
+  const items = [];
+  const home = homeHash();
+  items.push({ icon: ICON.project, title: S.me.role === 'faculty' ? 'Cohort overview' : 'My project', sub: 'Page', run: () => go(home) });
+  items.push({ icon: ICON.book, title: 'Framework guide', sub: 'Page', run: () => go('#/guide') });
+  for (const s of S.students) {
+    items.push({ icon: `<span class="av ${'student'}" style="width:28px;height:28px;font-size:11px">${esc(initials(s.name))}</span>`, title: s.name, sub: `${s.roll_no} · ${s.business_name} · ${s.domain || ''}`, run: () => go(`#/s/${s.id}/overview`) });
+  }
+  if (S.detail) {
+    const id = S.detail.student.id;
+    [['overview', 'Overview'], ['competence', 'Competence'], ['grade', 'Marks & grade'], ['portfolio', 'Portfolio'], ['discussion', 'Discussion']]
+      .forEach(([t, l]) => items.push({ icon: ICON.arrow, title: `${l} · ${S.detail.student.name}`, sub: 'Section', run: () => go(`#/s/${id}/${t}`) }));
+  }
+  if (S.me.role === 'faculty') items.push({ icon: ICON.download, title: 'Export cohort as CSV', sub: 'Action', run: exportCsv });
+  items.push({ icon: ICON.people, title: 'Switch account', sub: 'Action', run: logout });
+  return items;
+}
+
+function openPalette() {
+  if (!S.me) return;
+  let sel = 0, list = paletteItems(), shown = list;
+  overlay.innerHTML = `<div class="scrim" data-close="1"><div class="dialog palette" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="pin">${ICON.search}<input id="palQ" type="text" placeholder="Jump to a student, section or action…" autocomplete="off"></div>
+    <ul id="palL"></ul>
+    <div class="foot"><span>↑↓ move</span><span>↵ open</span><span>esc close</span></div>
+  </div></div>`;
+  const q = document.getElementById('palQ'), ul = document.getElementById('palL');
+  const draw = () => {
+    ul.innerHTML = shown.length ? shown.map((it, i) => `<li><button data-i="${i}" class="${i === sel ? 'on' : ''}"><span class="ico">${it.icon}</span><span><b>${esc(it.title)}</b><br><span class="sub">${esc(it.sub)}</span></span><span class="sub">↵</span></button></li>`).join('')
+      : '<li class="empty" style="padding:24px">Nothing matches.</li>';
+    ul.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  };
+  const close = () => { overlay.innerHTML = ''; document.removeEventListener('keydown', key); };
+  const run = (i) => { const it = shown[i]; close(); it?.run(); };
+  const key = (e) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter') { run(sel); e.preventDefault(); }
+  };
+  q.oninput = () => { const t = q.value.toLowerCase(); shown = list.filter(it => (it.title + ' ' + it.sub).toLowerCase().includes(t)); sel = 0; draw(); };
+  ul.onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b) run(Number(b.dataset.i)); };
+  overlay.onclick = (e) => { if (e.target.dataset.close) close(); };
+  document.addEventListener('keydown', key);
+  draw();
+  q.focus();
+}
+
+// ---------------------------------------------------------------- routing
+function route() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  return { page: parts[0] || '', id: parts[1] ? Number(parts[1]) : null, tab: parts[2] || 'overview' };
+}
+const go = (hash) => { if (location.hash === hash) { animate = true; render(); } else location.hash = hash; };
+function homeHash() {
+  if (S.me.role !== 'faculty' && S.students.length === 1) return `#/s/${S.students[0].id}/overview`;
+  return '#/students';
+}
+
+async function boot() {
+  try { S.config = await api('GET', '/api/config'); }
+  catch {
+    app.innerHTML = `<p class="boot">Server not responding. In a terminal, run <b>npm run dev</b> inside the tristake-app folder, then reload.</p>`;
+    return;
+  }
+  if (S.config.dev) devReload();
+  try {
+    S.me = (await api('GET', '/api/me')).user;
+    await loadStudents();
+  } catch { S.me = null; }
+  render();
+}
+
+function devReload() {
+  let broken = false;
+  const es = new EventSource('/api/dev/events');
+  es.onmessage = (e) => {
+    if (e.data === 'reload' || (e.data === 'hello' && broken)) location.reload();
+  };
+  es.onerror = () => { broken = true; };
+}
+
+async function loadStudents() { S.students = (await api('GET', '/api/students')).students; }
+
+async function render() {
+  document.body.classList.toggle('still', !animate);
+  if (!S.me) { await renderLogin(); return after(); }
+  const r = route();
+  if (!r.page) return go(homeHash());
+  if (r.page === 's' && r.id) {
+    if (!S.detail || S.detail.student.id !== r.id) {
+      try { S.detail = await api('GET', `/api/students/${r.id}`); }
+      catch (e) { toast(e.message, 'err'); return go(homeHash()); }
+    }
+    renderShell(renderStudent(r.tab), r);
+  } else if (r.page === 'guide') {
+    renderShell(renderGuide(), r);
+  } else if (r.page === 'students') {
+    if (animate) { try { S.feed = (await api('GET', '/api/activity')).items; } catch { S.feed = []; } }
+    renderShell(renderList(), r);
+  } else return go(homeHash());
+  after();
+}
+
+// Post-render: count-ups, rings, gauges, tab ink, slider fills.
+function after() {
+  const run = animate;
+  animate = false;
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = Number(el.dataset.count), dec = Number(el.dataset.dec || 0);
+    if (!run || !target) { el.textContent = target.toFixed(dec); return; }
+    const t0 = performance.now(), dur = 900;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = (target * e).toFixed(dec);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  document.querySelectorAll('[data-dash]').forEach(el => {
+    const set = () => { el.style.strokeDashoffset = el.dataset.dash; };
+    if (run) requestAnimationFrame(() => requestAnimationFrame(set)); else { el.style.transition = 'none'; set(); }
+  });
+  moveInk();
+  document.querySelectorAll('.slider input[type=range]').forEach(fillSlider);
+}
+function moveInk() {
+  const tabs = document.querySelector('.tabs'), on = tabs?.querySelector('a.on'), ink = tabs?.querySelector('.ink');
+  if (!on || !ink) return;
+  ink.style.left = on.offsetLeft + 'px';
+  ink.style.width = on.offsetWidth + 'px';
+}
+window.addEventListener('resize', moveInk);
+function fillSlider(el) { el.style.setProperty('--p', `${(el.value - el.min) / (el.max - el.min) * 100}%`); }
+
+window.addEventListener('hashchange', () => {
+  S.navOpen = false; S.bellOpen = false; animate = true;
+  const r = route();
+  if (r.page !== 's') S.detail = null;
+  render().then(() => window.scrollTo({ top: 0 }));
+});
+
+// ---------------------------------------------------------------- login
+async function renderLogin() {
+  let users = [];
+  try { users = (await api('GET', '/api/demo-users')).users; } catch { /* empty list */ }
+  const pick = (name) => users.find(u => u.name === name);
+  const quick = [
+    { u: pick('Ananya Reddy'), role: 'student', c: 'var(--student)', sees: 'Own project only · writes the pitch, rates the baseline, keeps the portfolio. Sees marks after release.' },
+    { u: pick('Dr. Kavya Menon'), role: 'faculty', c: 'var(--faculty)', sees: 'Assigned cohort · approves scope, audits method, awards 70 marks, locks and releases grades.' },
+    { u: pick('Ramesh Reddy'), role: 'owner', c: 'var(--owner)', sees: "Family member's project · signs off data and budget, observes the pilot, awards 30 marks." }
+  ].filter(q => q.u);
+  const groups = ['faculty', 'student', 'owner'].map(role => `<optgroup label="${esc(ROLE[role])}">${users.filter(u => u.role === role).map(u => `<option value="${u.id}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('')}</optgroup>`).join('');
+
+  app.innerHTML = `
+  <div class="login">
+    <section class="login-hero">
+      <div class="top-row">
+        <div class="brand">${LOGO}<span><b>Tri-Stakeholder</b><small>BBA curriculum · Wk 1–14</small></span></div>
+        <span class="tag live" style="background:transparent;color:#ffc21a;border-color:#3a424d">System online</span>
+      </div>
+      <div>
+        <h1 class="${anim(0).trim()}">Theory meets the <em>shop floor</em>.</h1>
+        <p class="lede">Students become resident consultants inside a real family business. Faculty hold the academic line and award 70 marks; the business owner opens the books and awards 30.</p>
+      </div>
+      ${heroDiagram()}
+      <div class="specs">
+        <div><b data-count="3">3</b><span>Stakeholders</span></div>
+        <div><b data-count="4">4</b><span>Touchpoints</span></div>
+        <div><b data-count="14">14</b><span>Weeks</span></div>
+        <div><b data-count="100">100</b><span>Marks</span></div>
+      </div>
+    </section>
+    <section class="login-side">
+      <div>
+        <span class="label">Access control</span>
+        <h2 style="font-size:30px;margin-top:6px">Choose how you sign in</h2>
+        <p class="muted" style="margin-top:6px">Each role sees a different slice of the same project, enforced by the server.</p>
+      </div>
+      <div class="role-cards">
+        ${quick.map((q, i) => `
+          <button class="role-card${rc()}" style="--c:${q.c}${animate ? `;--i:${i + 1}` : ''}" data-act="login" data-uid="${q.u.id}">
+            ${avatar(q.u.name, q.role, 'lg')}
+            <span><span class="code">${CODE[q.role]} · ${esc(ROLE[q.role])}</span><strong>${esc(q.u.name)}</strong><span class="sees">${esc(q.sees)}</span></span>
+            ${ICON.arrow.replace('<svg', '<svg class="arrow"')}
+          </button>`).join('')}
+      </div>
+      <div class="other-accounts">
+        <label class="field"><span>Other sample accounts</span><select id="otherUser">${groups}</select></label>
+        <button class="btn primary" data-act="login-other">Sign in ${ICON.arrow}</button>
+      </div>
+      <p class="proto-note">${ICON.info.replace('<svg', '<svg width="18" height="18" style="flex:none"')}<span>Prototype: no passwords, and every person and business is fictional sample data. Production would use university sign-in for students and faculty, and an emailed link for business owners.</span></p>
+    </section>
+  </div>`;
+}
+
+function heroDiagram() {
+  return `
+  <svg class="hero-diagram" viewBox="0 0 520 300" role="img" aria-label="Student, faculty and business owner connected around one live project">
+    <g stroke="#3a424d" stroke-width="1" fill="none">
+      <circle cx="260" cy="160" r="118" stroke-dasharray="2 6"/>
+      <circle cx="260" cy="160" r="70"/>
+    </g>
+    <g stroke-width="2.2" fill="none">
+      <path class="flow" d="M260 46 V108" stroke="#2fc2c6"/>
+      <path class="flow" d="M108 236 L212 186" stroke="#8ea1ff"/>
+      <path class="flow" d="M412 236 L308 186" stroke="#ff9a5c"/>
+    </g>
+    <rect x="200" y="120" width="120" height="80" rx="3" fill="#ffc21a"/>
+    <text x="260" y="152" text-anchor="middle" font-family="Source Serif 4, Georgia, serif" font-weight="600" font-size="18" fill="#14171c">Live project</text>
+    <text x="260" y="176" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#14171c">PILOT · 3–4 WKS</text>
+    <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#8b95a1" letter-spacing=".06em">
+      <text x="272" y="80">EVIDENCE</text>
+      <text x="96" y="196">70 MARKS</text>
+      <text x="368" y="196">30 MARKS</text>
+    </g>
+    <g font-family="IBM Plex Mono, monospace" font-weight="600" font-size="13" text-anchor="middle">
+      <g class="node" style="animation-delay:.1s"><rect x="230" y="14" width="60" height="32" rx="3" fill="#0d7f82"/><text x="260" y="35" fill="#fff">STU</text></g>
+      <g class="node" style="animation-delay:.25s"><rect x="64" y="228" width="60" height="32" rx="3" fill="#2b4cf2"/><text x="94" y="249" fill="#fff">FAC</text></g>
+      <g class="node" style="animation-delay:.4s"><rect x="396" y="228" width="60" height="32" rx="3" fill="#e0560e"/><text x="426" y="249" fill="#fff">OWN</text></g>
+    </g>
+    <g font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#c9d0d7" text-anchor="middle">
+      <text x="94" y="282">Faculty mentor</text><text x="426" y="282">Business owner</text>
+    </g>
+  </svg>`;
+}
+
+// ---------------------------------------------------------------- shell
+function renderShell(body, r) {
+  const me = S.me;
+  const week = S.config.currentWeek, total = S.config.totalWeeks;
+  const actions = S.students.flatMap(s => s.myActions.map(k => ({ s, k })));
+  const tpWeeks = new Set(S.config.milestones.map(m => m.week));
+  let nav = '';
+  if (me.role === 'faculty' || S.students.length > 1) {
+    nav += `<a href="#/students" class="${r.page === 'students' || r.page === 's' ? 'on' : ''}">${ICON.people}<span>${me.role === 'faculty' ? 'Cohort' : 'Family projects'}</span>${actions.length ? `<span class="count">${actions.length}</span>` : ''}</a>`;
+  } else if (S.students[0]) {
+    const s = S.students[0];
+    nav += `<a href="#/s/${s.id}/overview" class="${r.page === 's' ? 'on' : ''}">${ICON.project}<span>${me.role === 'student' ? 'My project' : esc(s.name.split(' ')[0]) + "'s project"}</span>${s.myActions.length ? `<span class="count">${s.myActions.length}</span>` : ''}</a>`;
+  }
+  nav += `<a href="#/guide" class="${r.page === 'guide' ? 'on' : ''}">${ICON.book}<span>Framework guide</span></a>`;
+  nav += `<a href="#" data-act="palette">${ICON.search}<span>Quick search</span><span class="kbd">Ctrl K</span></a>`;
+
+  const crumb = r.page === 's' && S.detail ? `<span>${me.role === 'faculty' ? 'Cohort' : 'Project'}</span><span>/</span><b>${esc(S.detail.student.name)}</b><span>/</span><span>${esc(r.tab)}</span>`
+    : r.page === 'guide' ? '<b>Framework guide</b>' : `<b>${me.role === 'faculty' ? 'Cohort overview' : 'Projects'}</b>`;
+  const nextTp = [...tpWeeks].sort((a, b) => a - b).find(w => w >= week);
+  const meter = `<div class="wtrack" role="progressbar" aria-label="Semester progress" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${week}" title="Week ${week} of ${total}${nextTp ? ` · next touchpoint week ${nextTp}` : ''}">
+      ${[...tpWeeks].map(w => `<b style="left:${(w - 0.5) / total * 100}%" class="${w <= week ? 'past' : ''}"></b>`).join('')}
+      <i style="width:${(week - 0.5) / total * 100}%"></i></div>
+    ${nextTp ? `<span class="wnext">Next TP · W${nextTp}</span>` : ''}`;
+  const weekCtl = me.role === 'faculty'
+    ? `<label class="sr" for="weekSel">Semester week (demo control)</label><select id="weekSel" title="Prototype control: move the semester week to show deadlines changing">${Array.from({ length: total }, (_, i) => `<option value="${i + 1}" ${i + 1 === week ? 'selected' : ''}>WK ${String(i + 1).padStart(2, '0')}</option>`).join('')}</select>`
+    : `<span class="wk">WK ${String(week).padStart(2, '0')}/${total}</span>`;
+
+  const bell = `<div class="rel">
+    <button class="iconbtn" data-act="bell" aria-label="Things waiting on you" aria-expanded="${S.bellOpen}">${ICON.bell}${actions.length ? `<span class="badge">${actions.length}</span>` : ''}</button>
+    ${S.bellOpen ? `<div class="menu-pop"><div class="mh"><span class="label">Waiting on you</span><span class="tag">${actions.length}</span></div>
+      ${actions.length ? `<div class="queue">${actions.map(({ s, k }) => qItem(s, k)).join('')}</div>` : `<div class="empty">${ICON.check}<span>Nothing waiting. You're up to date.</span></div>`}
+    </div>` : ''}
+  </div>`;
+
+  app.innerHTML = `
+  <div class="shell ${S.navOpen ? 'nav-open' : ''}">
+    <aside class="side" aria-label="Main">
+      <div class="brand">${LOGO}<span><b>Tri-Stakeholder</b><small>Assignment system</small></span></div>
+      <span class="navlabel label">Workspace</span>
+      <nav>${nav}</nav>
+      <div class="sys">
+        <div class="row"><span>DATABASE</span><span class="ok">● SQLITE</span></div>
+        <div class="row"><span>ROLE</span><span>${CODE[me.role]}</span></div>
+        <div class="row"><span>SCOPE</span><span>${S.students.length} PROJECT${S.students.length === 1 ? '' : 'S'}</span></div>
+      </div>
+      <div class="who">
+        <div class="row">${avatar(me.name, me.role)}<div><strong>${esc(me.name)}</strong><span>${esc(ROLE[me.role])}</span></div></div>
+        <button class="btn sm" data-act="logout">Switch account</button>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="top">
+        <button class="iconbtn menu" data-act="toggle-nav" aria-label="Open menu">${ICON.menu}</button>
+        <div class="crumb">${crumb}</div>
+        <span class="spacer"></span>
+        <div class="weekmeter">${meter}${weekCtl}</div>
+        <button class="searchbtn" data-act="palette">${ICON.search}<span>Search</span><kbd>Ctrl K</kbd></button>
+        ${bell}
+      </header>
+      <main class="content">${body}</main>
+    </div>
+  </div>`;
+}
+
+function qItem(s, k) {
+  const over = s.overdue.includes(k);
+  return `<a class="qitem ${over ? 'over' : ''}" href="#/s/${s.id}/${k === 'f_grade' || k === 'o_verify' ? 'grade' : 'overview'}">
+    <span class="stripe"></span>
+    <span><strong>${esc(milestone(k).title)}</strong><span>${esc(s.name)} · Week ${milestone(k).week}</span></span>
+    <span class="tag ${over ? 'bad' : 'ok'}">${over ? 'Overdue' : 'Due'}</span>
+  </a>`;
+}
+
+// ---------------------------------------------------------------- cohort list
+function statusTags(s) {
+  const tags = [];
+  if (s.myActions.length) tags.push(`<span class="tag ok dot">You · ${s.myActions.length}</span>`);
+  if (s.overdue.length) tags.push(`<span class="tag bad">${s.overdue.length} overdue</span>`);
+  if (s.flag) tags.push('<span class="tag warn">Marks differ</span>');
+  if (s.grade_state === 'locked') tags.push('<span class="tag dark">Locked</span>');
+  if (s.grade_state === 'released') tags.push('<span class="tag good">Released</span>');
+  if (!tags.length) tags.push('<span class="tag">On track</span>');
+  return `<div class="tags">${tags.join('')}</div>`;
+}
+
+function filteredStudents() {
+  const q = S.search.trim().toLowerCase();
+  const list = S.students.filter(s => {
+    if (S.filter === 'waiting' && !s.myActions.length) return false;
+    if (S.filter === 'overdue' && !s.overdue.length) return false;
+    if (S.filter === 'flagged' && !s.flag) return false;
+    if (S.filter === 'graded' && s.grade_state === 'open') return false;
+    if (q && ![s.name, s.roll_no, s.business_name, s.domain, s.project_title].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const { key, dir } = S.sort;
+  const val = (s) => key === 'total' ? (s.anyScored ? s.total : -1) : key === 'tp' ? s.milestonesDone : key === 'pf' ? s.checklistPct : key === 'tier' ? (s.tier || 0) : String(s[key] || '').toLowerCase();
+  return list.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * dir);
+}
+
+function tableBody(isFac) {
+  const list = filteredStudents();
+  if (!list.length) return `<tr><td colspan="7"><div class="empty">${ICON.search}<span>No students match this filter.</span><button class="btn sm" data-act="clear-filter">Clear filters</button></div></td></tr>`;
+  return list.map(s => {
+    const score = !s.anyScored || s.total === null ? '<span class="muted small">—</span>'
+      : s.gradeComplete ? `<span class="score">${s.total}</span><div class="sub">${esc(s.band?.label || '')}</div>`
+      : `<span class="num small">${s.facultyScore ?? 0}+${s.ownerScore ?? 0}</span><div class="sub">partial</div>`;
+    return `<tr data-act="open" data-sid="${s.id}" tabindex="0">
+      <td data-l="Student"><div class="name">${esc(s.name)}</div><div class="sub">${esc(s.roll_no)}</div></td>
+      <td data-l="Business"><div>${esc(s.business_name)}</div><div class="sub">${esc((s.domain || 'NO DOMAIN').toUpperCase())}</div></td>
+      <td data-l="Tier"><span class="num">${s.tier ? 'T' + s.tier : '—'}</span></td>
+      <td data-l="Touchpoints"><div class="meter"><span class="track"><i style="width:${Math.round(s.milestonesDone / s.milestonesTotal * 100)}%"></i></span>${s.milestonesDone}/${s.milestonesTotal}</div></td>
+      <td data-l="Portfolio"><div class="meter pf"><span class="track"><i style="width:${s.checklistPct}%"></i></span>${s.checklistPct}%</div></td>
+      ${isFac ? `<td data-l="Score">${score}</td>` : ''}
+      <td data-l="Status">${statusTags(s)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderList() {
+  const isFac = S.me.role === 'faculty';
+  const all = S.students, n = all.length || 1;
+  const c = {
+    waiting: all.filter(s => s.myActions.length).length,
+    overdue: all.filter(s => s.overdue.length).length,
+    flagged: all.filter(s => s.flag).length,
+    graded: all.filter(s => s.grade_state !== 'open').length
+  };
+  const segs = [['all', 'All', all.length], ['waiting', 'Waiting on you', c.waiting], ['overdue', 'Overdue', c.overdue]]
+    .concat(isFac ? [['flagged', 'Marks differ', c.flagged], ['graded', 'Graded', c.graded]] : []);
+  const th = (key, label) => `<th class="sortable ${S.sort.key === key ? 'sorted' : ''}" data-act="sort" data-k="${key}">${label} <span class="arr">${S.sort.key === key && S.sort.dir < 0 ? '▲' : '▼'}</span></th>`;
+  const kpi = (f, label, val, sub, color, i) => `<button class="kpi ${S.filter === f ? 'on' : ''}${rc()}" style="--k:${color}${animate ? `;--i:${i}` : ''}" data-act="filter" data-f="${f}">
+      <span class="label">${label}</span><b data-count="${val}">${val}</b><span class="sub">${sub}</span>
+      <span class="bar"><i class="fillbar" style="width:${Math.round(val / n * 100)}%"></i></span></button>`;
+  const actions = all.flatMap(s => s.myActions.map(k => ({ s, k }))).sort((a, b) => b.s.overdue.includes(b.k) - a.s.overdue.includes(a.k));
+
+  // touchpoint pipeline: how many students have done each touchpoint
+  const pipe = S.config.milestones.map((m, i) => {
+    const done = all.filter(s => s.ms[m.key] === 'done').length;
+    const over = all.filter(s => s.ms[m.key] === 'overdue').length;
+    return `<div class="row"><span class="wk">WK ${String(m.week).padStart(2, '0')}</span>
+      <div><div class="name"><i style="background:var(--${m.role})"></i>${esc(m.title)}</div>
+      <div class="track"><span class="d fillbar" style="width:${done / n * 100}%;--i:${i}"></span><span class="o fillbar" style="width:${over / n * 100}%;--i:${i}"></span></div></div>
+      <span class="val">${done}/${all.length}</span></div>`;
+  }).join('');
+
+  const feed = S.feed.map(a => `<div class="it"><time>${esc(ago(a.at))}</time><div><b class="who-${esc(a.role || '')}">${esc(a.name || 'System')}</b> ${esc(a.text.charAt(0).toLowerCase() + a.text.slice(1))} · <a href="#/s/${a.student_id}/overview">${esc(a.student_name)}</a></div></div>`).join('');
+
+  return `
+  <section class="pagehead${anim(0)}">
+    <div>
+      <span class="label">${isFac ? `Cohort · ${esc(all[0]?.batch?.split(' · ')[0] || 'BBA')} · Semester week ${S.config.currentWeek}` : 'Business owner'}</span>
+      <h1>${isFac ? 'Cohort overview' : 'Your family projects'}</h1>
+      <p>${isFac ? `${all.length} students assigned to you. Click a figure to filter the register; click a row to open the project dossier.` : 'Projects you sponsor as the business owner.'}</p>
+    </div>
+    <div class="actions">
+      ${isFac ? `<button class="btn" data-act="export">${ICON.download}Export CSV</button>` : ''}
+      <a class="btn" href="#/guide">${ICON.book}Framework guide</a>
+    </div>
+  </section>
+  ${isFac ? `<section class="kpis">
+    ${kpi('all', 'Students', all.length, 'Assigned to you', 'var(--ink)', 1)}
+    ${kpi('waiting', 'Waiting on you', c.waiting, 'Approvals, audits or marks', 'var(--faculty)', 2)}
+    ${kpi('overdue', 'Overdue', c.overdue, 'Students behind schedule', 'var(--bad)', 3)}
+    ${kpi('flagged', 'Marks differ', c.flagged, 'Owner vs faculty gap > 20%', 'var(--warn)', 4)}
+  </section>` : ''}
+  <div class="grid2">
+    <section class="panel${anim(3)}">
+      <div class="phead"><div><span class="label">Register</span><h2>Students</h2></div><span class="tag">${filteredStudents().length} shown</span></div>
+      <div class="toolbar">
+        <label class="search"><span class="sr">Search students</span>${ICON.search}<input type="search" id="search" placeholder="Name, roll no, business…" value="${esc(S.search)}"></label>
+        <div class="seg" role="group" aria-label="Filter">${segs.map(([k, l, v]) => `<button data-act="filter" data-f="${k}" class="${S.filter === k ? 'on' : ''}">${esc(l)} · ${v}</button>`).join('')}</div>
+      </div>
+      <div class="table-wrap"><table class="stack"><thead><tr>${th('name', 'Student')}${th('business_name', 'Business')}${th('tier', 'Tier')}${th('tp', 'Touchpoints')}${th('pf', 'Portfolio')}${isFac ? th('total', 'Score') : ''}<th>Status</th></tr></thead>
+        <tbody id="tbody">${tableBody(isFac)}</tbody></table></div>
+    </section>
+    <div class="col">
+      <section class="panel${anim(4)}">
+        <div class="phead"><div><span class="label">Action queue</span><h3>Waiting on you</h3></div><span class="tag ${actions.length ? 'ok' : 'good'}">${actions.length}</span></div>
+        ${actions.length ? `<div class="queue">${actions.map(({ s, k }) => qItem(s, k)).join('')}</div>` : '<p class="muted small">Nothing is waiting on you.</p>'}
+      </section>
+      ${isFac ? `<section class="panel${anim(5)}">
+        <div class="phead"><div><span class="label">Pipeline</span><h3>Touchpoint completion</h3></div><div class="legend"><span><i style="background:var(--ink-2)"></i>Done</span><span><i style="background:var(--bad)"></i>Overdue</span></div></div>
+        <div class="pipe">${pipe}</div>
+      </section>` : ''}
+      <section class="panel${anim(6)}">
+        <div class="phead"><div><span class="label">Live feed</span><h3>Recent activity</h3></div><span class="tag live">Live</span></div>
+        <div class="feed">${feed || '<p class="muted small">No activity yet.</p>'}</div>
+      </section>
+    </div>
+  </div>`;
+}
+
+function exportCsv() {
+  const rows = [['Name', 'Roll no', 'Business', 'Domain', 'Tier', 'Touchpoints done', 'Portfolio %', 'Faculty /70', 'Owner /30', 'Total /100', 'Grade state', 'Overdue', 'Flag']];
+  for (const s of S.students) {
+    rows.push([s.name, s.roll_no, s.business_name, s.domain || '', s.tier || '', `${s.milestonesDone}/${s.milestonesTotal}`, s.checklistPct, s.facultyScore ?? '', s.ownerScore ?? '', s.gradeComplete ? s.total : '', s.grade_state, s.overdue.length, s.flag ? 'Marks differ' : '']);
+  }
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = `cohort-week${S.config.currentWeek}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Exported ${S.students.length} students to ${a.download}`);
+}
+
+// ---------------------------------------------------------------- student dossier
+function renderStudent(tab) {
+  const d = S.detail, s = d.student, role = d.viewerRole;
+  const tier = s.tier ? S.config.tiers[s.tier] : null;
+  const mine = d.milestones.filter(m => milestone(m.key).role === role && (m.status === 'open' || m.status === 'overdue'));
+  const done = d.milestones.filter(m => m.status === 'done').length, total = d.milestones.length;
+  const C = 2 * Math.PI * 52;
+  const tabs = [['overview', 'Overview', mine.length], ['competence', 'Competence', 0], ['grade', role === 'student' ? 'Grade' : 'Marks', 0], ['portfolio', 'Portfolio', 0], ['discussion', 'Discussion', d.comments.length]];
+  const back = (role === 'faculty' || S.students.length > 1) ? `<a class="back" href="#/students">← ${role === 'faculty' ? 'COHORT' : 'PROJECTS'}</a>` : '';
+  const gradeTag = { open: '<span class="tag">Grade open</span>', locked: '<span class="tag dark">Grade locked</span>', released: '<span class="tag good">Grade released</span>' }[s.grade_state];
+  const body = { overview: tabOverview, competence: tabCompetence, grade: tabGrade, portfolio: tabPortfolio, discussion: tabDiscussion }[tab] || tabOverview;
+
+  return `
+  <section class="dossier${anim(0)}">
+    <div class="body">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <span>${back} ${back ? '&nbsp;' : ''}<span class="label" style="display:inline">Project dossier · ${esc(s.roll_no)}</span></span>
+        <span style="display:flex;gap:6px;align-items:center">${gradeTag}<button class="btn sm ghost" data-act="print" title="Print or save as PDF">${ICON.print}Report</button></span>
+      </div>
+      <div>
+        <h1>${esc(s.name)}</h1>
+        <p class="title" style="margin-top:6px">${s.project_title ? esc(s.project_title) : 'Project title not yet submitted'}</p>
+      </div>
+      <div class="team">
+        ${[['student', s.name, 'Student'], ['faculty', s.faculty.name, 'Faculty mentor'], ['owner', s.owner.name, `${s.owner.relation || ''} · owner`]].map(([r, n, l]) =>
+          `<a class="person" href="#/s/${s.id}/discussion" title="${r === role ? 'You' : `Message ${esc(n)} in the discussion`}">${avatar(n, r)}<div><strong>${esc(n)}${r === role ? ' <span class="tag" style="padding:0 5px">You</span>' : ''}</strong><span>${esc(l)}</span></div></a>`).join('')}
+      </div>
+      <div class="specgrid">
+        <div><span class="label">Business</span><b>${esc(s.business_name)}</b><span class="small muted">${esc(s.business_sector)}</span></div>
+        <div><span class="label">Domain</span><b>${esc(s.domain || '—')}</b></div>
+        <div><span class="label">Tier</span><b>${tier ? esc(tier.title.split(': ')[0]) + ' · ' + esc(tier.title.split(': ')[1]) : '—'}</b></div>
+        <div><span class="label">Batch</span><b>${esc(s.batch)}</b></div>
+      </div>
+    </div>
+    <div class="ringbox">
+      <svg class="ring" viewBox="0 0 128 128" aria-label="${done} of ${total} touchpoints complete">
+        <circle class="bg" cx="64" cy="64" r="52" fill="none" stroke-width="10"/>
+        <circle class="fg" cx="64" cy="64" r="52" fill="none" stroke-width="10" transform="rotate(-90 64 64)" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-dash="${C * (1 - done / total)}"/>
+        <text x="64" y="64" text-anchor="middle" font-size="28" font-weight="600">${done}<tspan font-size="14" fill="#8b95a1">/${total}</tspan></text>
+        <text x="64" y="84" text-anchor="middle" font-size="9" fill="#8b95a1" letter-spacing="1">TOUCHPOINTS</text>
+      </svg>
+      <a class="pflink" href="#/s/${s.id}/portfolio"><span class="label">Portfolio ↗</span><div class="num" style="font-size:22px;font-weight:600;color:#57d68d"><span data-count="${d.checklist.pct}">${d.checklist.pct}</span>%</div><span class="label">${d.files.length} file${d.files.length === 1 ? '' : 's'}</span></a>
+    </div>
+  </section>
+  <nav class="tabs" aria-label="Project sections">
+    ${tabs.map(([k, l, n]) => `<a href="#/s/${s.id}/${k}" class="${tab === k ? 'on' : ''}">${esc(l)}${n ? `<span class="n">${n}</span>` : ''}</a>`).join('')}
+    <span class="ink"></span>
+  </nav>
+  ${body(d)}`;
+}
+
+// ----- overview
+function stateIcon(m) {
+  const cls = m.status === 'done' ? 'done' : m.status === 'overdue' ? 'overdue' : m.status === 'open' ? 'open' : '';
+  return `<span class="state ${cls}">${m.status === 'done' ? ICON.check : ''}</span>`;
+}
+function statusTag(m) {
+  const def = milestone(m.key), week = S.config.currentWeek;
+  if (m.status === 'done') return `<span class="tag good">Done · ${esc(fmtDate(m.at))}</span>`;
+  if (m.status === 'overdue') return '<span class="tag bad">Overdue</span>';
+  if (m.status === 'open') return `<span class="tag ok">${def.week <= week ? 'Due now' : `Due wk ${def.week}`}</span>`;
+  if (m.status === 'blocked-late') return '<span class="tag warn">Blocked</span>';
+  return `<span class="tag">Wk ${def.week}</span>`;
+}
+
+function actionForm(m, d) {
+  const def = milestone(m.key), s = d.student, role = def.role;
+  if (m.key === 's_pitch') {
+    const complete = s.project_title && s.problem && s.domain && s.tier;
+    return `<p>${complete ? 'Your proposal is complete. Submit it to your faculty mentor for approval.' : 'Complete the title, problem, domain and tier in the proposal panel and save it. The submit button unlocks when all four are filled.'}</p>
+      ${d.can.upload ? `<div class="attach">${fileChips(d.files.filter(f => f.item_id === 's_pitch'), d, true)}${uploadSlot('s_pitch', 'Attach pitch deck (optional)')}</div>` : ''}
+      <div class="actions"><button class="btn student" data-act="complete" data-key="s_pitch" ${complete ? '' : 'aria-disabled="true"'}>${ICON.send}Submit pitch for approval</button></div>`;
+  }
+  if (m.key === 'f_grade') return `<div class="actions"><a class="btn faculty" href="#/s/${s.id}/grade">${ICON.arrow}Open the marks sheet</a></div>`;
+  if (m.key === 'o_verify') {
+    const scored = d.rubric.filter(r => S.config.rubric.find(c => c.id === r.id).owner === 'owner').every(r => r.score !== null);
+    if (!scored) return `<p>First give your two scores (30 marks) on the Marks tab.</p><div class="actions"><a class="btn owner" href="#/s/${s.id}/grade">${ICON.arrow}Give my marks</a></div>`;
+  }
+  const ph = {
+    f_scope: 'Comment for the student (required if you request changes)',
+    o_access: 'Which data may the student use? Any budget limit for the pilot?',
+    o_pilot: 'What did you observe during the pilot?',
+    o_verify: 'Confirm the value created, e.g. “waiting time down from 3.4 to 1.9 hours”',
+    s_mid: 'Summarise the evidence collected so far',
+    f_audit: 'Feedback on frameworks and data quality',
+    s_defence: 'Note about your defence (optional)'
+  }[m.key] || 'Note (optional)';
+  const label = { f_scope: 'Approve scope', o_access: 'Sign off access & budget', o_pilot: 'Record observation', o_verify: 'Verify value created', f_audit: 'Complete audit', s_mid: 'Submit check-in', s_defence: 'Mark defence done' }[m.key] || 'Mark complete';
+  const attach = (m.key === 's_mid' || m.key === 's_defence') && d.can.upload
+    ? `<div class="attach">${fileChips(d.files.filter(f => f.item_id === m.key), d, true)}${uploadSlot(m.key, 'Attach evidence file')}</div>` : '';
+  return `
+    <label class="sr" for="note-${m.key}">${esc(ph)}</label>
+    <textarea id="note-${m.key}" maxlength="1000" placeholder="${esc(ph)}"></textarea>
+    ${attach}
+    <div class="actions">
+      <button class="btn ${role}" data-act="complete" data-key="${m.key}">${ICON.check}${esc(label)}</button>
+      ${m.key === 'f_scope' ? `<button class="btn" data-act="request-changes">${ICON.x}Request changes</button>` : ''}
+    </div>`;
+}
+
+function clearActions(d, nextMine) {
+  const id = d.student.id, role = d.viewerRole, b = [];
+  if (role === 'student') b.push(`<a class="btn sm" href="#/s/${id}/portfolio">${ICON.upload}Work on portfolio</a>`);
+  if (role === 'faculty' || (role === 'owner' && nextMine?.key === 'o_verify')) b.push(`<a class="btn sm" href="#/s/${id}/grade">${ICON.arrow}Open ${role === 'student' ? 'grade' : 'marks'}</a>`);
+  if (nextMine) b.push(`<button class="btn sm ghost" data-act="tp-open" data-key="${nextMine.key}">${ICON.eye}What happens next</button>`);
+  b.push(`<a class="btn sm ghost" href="#/s/${id}/discussion">${ICON.send}Discussion</a>`);
+  return b.join('');
+}
+
+function tpMore(m, d, files) {
+  const def = milestone(m.key), role = d.viewerRole, id = d.student.id;
+  const mineOpen = def.role === role && (m.status === 'open' || m.status === 'overdue');
+  const parts = [`<p>${esc(def.desc)}</p>`];
+  if (files.length) parts.push(fileChips(files, d, def.role === role));
+  else if (def.role === 'student') parts.push('<p class="label">No files attached.</p>');
+  const btns = [];
+  if (mineOpen) btns.push(`<button class="btn sm ${role}" data-act="to-action">${ICON.arrow}Go to my action</button>`);
+  if (m.key === 'f_grade' || m.key === 'o_verify') btns.push(`<a class="btn sm" href="#/s/${id}/grade">${ICON.arrow}Marks</a>`);
+  if (def.role === 'student') btns.push(`<a class="btn sm" href="#/s/${id}/portfolio">${ICON.file}Portfolio</a>`);
+  btns.push(`<a class="btn sm ghost" href="#/s/${id}/discussion">${ICON.send}Discuss</a>`);
+  parts.push(`<div class="actions">${btns.join('')}</div>`);
+  return parts.join('');
+}
+
+// ----- files
+const FILE_EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'];
+const VIEWABLE = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'txt', 'csv'];
+const maxMb = () => S.config?.maxUploadMb || 4;
+const fileExt = (n) => (String(n).split('.').pop() || '').toLowerCase();
+const fmtSize = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+
+function fileChips(files, d, canDelete) {
+  if (!files.length) return '';
+  return `<div class="files">${files.map(f => {
+    const ext = fileExt(f.name);
+    return `<div class="file">
+      <span class="ext x-${esc(ext)}">${esc(ext.toUpperCase())}</span>
+      <span class="finfo"><a class="fname" href="/api/files/${f.id}" download title="Download ${esc(f.name)}">${esc(f.name)}</a>
+      <span class="fmeta">${esc(fmtSize(f.size))} · ${esc(fmtDate(f.at))}</span></span>
+      <span class="fbtns">
+      ${VIEWABLE.includes(ext) ? `<a class="fbtn" href="/api/files/${f.id}?view=1" target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open ${esc(f.name)}">${ICON.eye}</a>` : ''}
+      <a class="fbtn" href="/api/files/${f.id}" download title="Download" aria-label="Download ${esc(f.name)}">${ICON.download}</a>
+      ${canDelete && d.can.upload ? `<button type="button" class="fbtn del" data-act="file-del" data-fid="${f.id}" title="Remove file" aria-label="Remove ${esc(f.name)}">${ICON.trash}</button>` : ''}</span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function uploadSlot(item, label = 'Upload file') {
+  return `<label class="upl" data-drop="${item}">
+      <input type="file" multiple data-upload="${item}" accept="${FILE_EXT.map(e => '.' + e).join(',')}">
+      ${ICON.upload}<span><b>${esc(label)}</b> <span class="muted">or drop files here · max ${maxMb()} MB</span></span>
+    </label>
+    <div class="upq" id="upq-${item}"></div>`;
+}
+
+function uploadOne(sid, item, file, bar) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/students/${sid}/files?item=${encodeURIComponent(item)}`);
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.style.width = `${Math.round(e.loaded / e.total * 100)}%`; };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.error || `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('Upload failed: network error'));
+    xhr.send(file);
+  });
+}
+
+async function uploadFiles(item, fileList) {
+  const sid = S.detail?.student.id;
+  const files = [...fileList];
+  if (!sid || !files.length) return;
+  const q = document.getElementById(`upq-${item}`);
+  let ok = 0;
+  for (const file of files) {
+    const ext = fileExt(file.name);
+    if (!FILE_EXT.includes(ext)) { toast(`${file.name}: file type not allowed. Use PDF, Word, Excel, PowerPoint, CSV, text or an image.`, 'err'); continue; }
+    if (file.size > maxMb() * 1048576) { toast(`${file.name} is larger than ${maxMb()} MB`, 'err'); continue; }
+    const row = document.createElement('div');
+    row.className = 'uprow';
+    row.innerHTML = `<span class="ext">${esc(ext.toUpperCase())}</span><span class="fname"></span><span class="upbar"><i></i></span>`;
+    row.querySelector('.fname').textContent = file.name;
+    q?.appendChild(row);
+    try {
+      S.detail = await uploadOne(sid, item, file, row.querySelector('.upbar i'));
+      row.classList.add('done');
+      ok++;
+    } catch (e) {
+      row.classList.add('fail');
+      toast(`${file.name}: ${e.message}`, 'err');
+    }
+  }
+  if (!ok) return;
+  await sleep(250);
+  await loadStudents();
+  animate = false;
+  await render();
+  toast(ok === 1 ? `Uploaded ${files.length === 1 ? files[0].name : '1 file'}` : `Uploaded ${ok} files`);
+}
+
+function tabOverview(d) {
+  const role = d.viewerRole;
+  const mine = d.milestones.filter(m => milestone(m.key).role === role && (m.status === 'open' || m.status === 'overdue'));
+  const nextMine = d.milestones.find(m => milestone(m.key).role === role && m.status !== 'done');
+  const week = S.config.currentWeek;
+
+  const callout = mine.length
+    ? mine.map((m, i) => {
+        const def = milestone(m.key);
+        return `<section class="next ${m.status === 'overdue' ? 'overdue' : ''}${rc()}" style="--c:var(--${role})${animate ? `;--i:${1 + i}` : ''}">
+          <span class="label"><span class="pulse-dot"></span>${m.status === 'overdue' ? 'Overdue · ' : ''}Your next action · Week ${def.week}</span>
+          <h2>${esc(def.title)}</h2>
+          <p>${esc(def.desc)}</p>
+          ${actionForm(m, d)}
+        </section>`;
+      }).join('')
+    : `<section class="next clear${anim(1)}">
+        <span class="label">${ICON.check.replace('<svg', '<svg width="14" height="14"')} You are up to date</span>
+        <h2>${nextMine ? `Next: ${esc(milestone(nextMine.key).title)}` : 'All your touchpoints are complete'}</h2>
+        <p>${nextMine ? `Week ${milestone(nextMine.key).week}. It opens once the earlier steps are done.` : 'Nothing is waiting on you for this project.'}</p>
+        <div class="actions">${clearActions(d, nextMine)}</div>
+      </section>`;
+
+  const tpWeeks = new Set(S.config.milestones.map(m => m.week));
+  const process = `<div class="process" aria-label="Semester timeline, week ${week} of 14">
+    <div class="line"><i class="fillbar" style="width:${(week - 1) / 13 * 100}%"></i></div>
+    <div class="weeks">${Array.from({ length: 14 }, (_, i) => {
+      const w = i + 1;
+      const cls = `w ${w < week ? 'past' : ''} ${w === week ? 'now' : ''} ${tpWeeks.has(w) ? 'tpw' : ''}`;
+      const lbl = `<span class="pin"></span><span class="wl">${w === week ? 'NOW' : 'W' + w}</span>`;
+      return tpWeeks.has(w)
+        ? `<button type="button" class="${cls}" data-act="jump-week" data-w="${w}" title="Week ${w} · touchpoints, click to see them">${lbl}</button>`
+        : `<div class="${cls}" title="Week ${w}">${lbl}</div>`;
+    }).join('')}</div>
+  </div>`;
+
+  const weeks = [...tpWeeks];
+  const list = weeks.map(w => {
+    const items = d.milestones.filter(m => milestone(m.key).week === w).map(m => {
+      const def = milestone(m.key);
+      const open = S.openTp.has(m.key);
+      const files = d.files.filter(f => f.item_id === m.key);
+      return `<div class="tp ${def.role === role ? 'mine' : ''} ${open ? 'open' : ''}" data-act="tp" data-key="${m.key}" role="button" tabindex="0" aria-expanded="${open}">
+        <span class="stripe ${def.role}"></span>${stateIcon(m)}
+        <div><strong>${esc(def.title)}</strong>
+          <span class="who">${CODE[def.role]} · ${esc(ROLE[def.role])}${def.role === role ? ' · you' : ''}${m.by && m.status === 'done' ? ` · by ${esc(m.by)}` : ''}${files.length ? ` · ${files.length} file${files.length > 1 ? 's' : ''}` : ''}</span>
+          ${m.note ? `<div class="note">“${esc(m.note)}”</div>` : ''}</div>
+        <span class="tpend">${statusTag(m)}<span class="chev" aria-hidden="true">▾</span></span>
+        ${open ? `<div class="tp-more">${tpMore(m, d, files)}</div>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="wkgroup" id="wk-${w}"><div class="wl">WK ${String(w).padStart(2, '0')}<small>${w < week ? 'past' : w - week <= 2 ? 'current' : 'ahead'}</small></div><div class="list">${items}</div></div>`;
+  }).join('');
+
+  return `
+  <div class="grid2">
+    <div class="col">
+      ${callout}
+      <section class="panel${anim(2)}">
+        <div class="phead"><div><span class="label">Schedule</span><h3>Touchpoints · weeks 2, 7, 10, 14</h3></div>
+          <div class="legend"><span><i style="background:var(--student)"></i>Student</span><span><i style="background:var(--faculty)"></i>Faculty</span><span><i style="background:var(--owner)"></i>Owner</span></div></div>
+        ${process}
+        <div class="tps" style="margin-top:18px">${list}</div>
+      </section>
+    </div>
+    <div class="col">
+      ${proposalCard(d)}
+      <section class="panel${anim(4)}">
+        <div class="phead"><div><span class="label">Audit trail</span><h3>Recent activity</h3></div></div>
+        ${d.activity.length ? `<div class="feed">${d.activity.map(a => `<div class="it"><time title="${esc(fmtTime(a.at))}">${esc(ago(a.at))}</time><div><b class="who-${esc(a.role || '')}">${esc(a.name || 'System')}</b> ${esc(a.text.charAt(0).toLowerCase() + a.text.slice(1))}</div></div>`).join('')}</div>` : '<p class="muted small">Nothing yet.</p>'}
+      </section>
+    </div>
+  </div>`;
+}
+
+function proposalCard(d) {
+  const s = d.student, can = d.can;
+  const tier = s.tier ? S.config.tiers[s.tier] : null;
+  const approved = d.milestones.find(m => m.key === 'f_scope').status === 'done';
+  if (can.editProposal) {
+    const tiers = [1, 2, 3].map(n => {
+      const t = S.config.tiers[n];
+      return `<label class="tier-opt"><input type="radio" name="tier" value="${n}" ${s.tier === n ? 'checked' : ''}><span><b>TIER ${n}</b>${esc(t.title.split(': ')[1])}<em>${esc(t.badge)}</em></span></label>`;
+    }).join('');
+    return `<section class="panel${anim(3)}">
+      <div class="phead"><div><span class="label">Week 2 · Editable until approved</span><h3>Project proposal</h3></div><span class="tag ok">Draft</span></div>
+      <form id="proposalForm" class="formstack">
+        <label class="field"><span>Project title</span><input type="text" id="pTitle" maxlength="160" value="${esc(s.project_title)}" placeholder="e.g. WhatsApp catalogue for repeat buyers"></label>
+        <label class="field"><span>Problem statement</span><span class="hint">What is going wrong, with a number if you have one. Mask or index sensitive ₹ figures.</span>
+          <textarea id="pProblem" maxlength="1500" data-counter="pCount">${esc(s.problem)}</textarea><span class="counter" id="pCount">${(s.problem || '').length}/1500</span></label>
+        <label class="field"><span>Domain</span>
+          <select id="pDomain"><option value="">Choose a domain</option>${S.config.domains.map(x => `<option ${s.domain === x.domain ? 'selected' : ''}>${esc(x.domain)}</option>`).join('')}</select></label>
+        <fieldset style="border:0;padding:0;margin:0" class="field"><legend class="label" style="margin-bottom:6px">Complexity tier</legend><div class="tier-pick">${tiers}</div></fieldset>
+        <div><button class="btn primary" type="submit">${ICON.save}Save proposal</button></div>
+      </form>
+    </section>`;
+  }
+  return `<section class="panel${anim(3)}">
+    <div class="phead"><div><span class="label">Week 2</span><h3>Project proposal</h3></div><span class="tag ${approved ? 'good' : 'ok'}">${approved ? 'Approved' : 'Awaiting approval'}</span></div>
+    <dl class="kv">
+      <dt>Title</dt><dd class="serif">${esc(s.project_title || '—')}</dd>
+      <dt>Problem</dt><dd>${esc(s.problem || '—')}</dd>
+      <dt>Domain</dt><dd>${esc(s.domain || '—')}</dd>
+      <dt>Tier</dt><dd>${tier ? `<b>${esc(tier.title)}</b><br><span class="tag" style="margin-top:4px">${esc(tier.badge)}</span>` : '—'}</dd>
+      ${tier ? `<dt>Access</dt><dd>${esc(tier.access)}</dd><dt>Risk</dt><dd>${esc(tier.risk)}</dd><dt>Deliverable</dt><dd>${esc(tier.deliverable)}</dd>` : ''}
+    </dl>
+  </section>`;
+}
+
+// ----- competence
+function avgEnd(c) {
+  const vals = [c.faculty, c.parent].filter(v => v !== null);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+function pips(v, color) {
+  const cells = [1, 2, 3, 4, 5].map(n => `<i class="${v !== null && v >= n ? 'f' : v !== null && v >= n - .5 ? 'h' : ''}"></i>`).join('');
+  return `<span class="pips ${v === null ? 'none' : ''}" style="--pc:${color}">${cells}<span class="v">${v === null ? 'n/r' : v.toFixed(1)}</span></span>`;
+}
+function rateCtl(c, field, color) {
+  const v = c[field];
+  const btns = [1, 2, 3, 4, 5].map(n => `<button type="button" data-act="rate" data-comp="${c.id}" data-n="${n}" class="${v !== null && v >= n ? 'f' : v !== null && v >= n - .5 ? 'h' : ''}" aria-label="Rate ${n} (click left half for ${n - 0.5})"></button>`).join('');
+  return `<span class="rate" style="--pc:${color}" role="group" aria-label="${esc(comp(c.id).label)} rating">${btns}<span class="v">${v === null ? '—' : v.toFixed(1)}</span>${v !== null ? `<button type="button" class="clear" data-act="rate-clear" data-comp="${c.id}" title="Clear rating" aria-label="Clear rating">×</button>` : ''}</span>`;
+}
+
+function tabCompetence(d) {
+  const role = d.viewerRole, can = d.can;
+  const vis = d.ratingsVisible || { baseline: true, faculty: true, parent: true };
+  const hiddenCell = `<span class="hidecell" title="Private until faculty release the grade">${ICON.lock}At release</span>`;
+  const col = (c, field, editable, color) => !vis[field] ? hiddenCell : editable ? rateCtl(c, field, color) : pips(c[field], color);
+  const rows = d.competence.map(c => {
+    const def = comp(c.id), end = avgEnd(c);
+    const delta = end === null || c.baseline === null ? null : end - c.baseline;
+    return `<div class="comp-row">
+      <div class="t"><strong>${esc(def.label)}</strong><span>${esc(def.desc)}</span></div>
+      <div data-l="Baseline · student">${col(c, 'baseline', role === 'student' && can.editBaseline, 'var(--student)')}</div>
+      <div data-l="Faculty">${col(c, 'faculty', role === 'faculty' && can.editFacultyRatings, 'var(--faculty)')}</div>
+      <div data-l="Owner">${def.parentRates ? col(c, 'parent', role === 'owner' && can.editOwnerRatings, 'var(--owner)') : '<span class="label">Faculty only</span>'}</div>
+      <div class="delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? '<span class="muted">—</span>' : (delta >= 0 ? '+' : '') + delta.toFixed(1)}</div>
+    </div>`;
+  }).join('');
+  const deltas = d.competence.map(c => { const e = avgEnd(c); return e === null || c.baseline === null ? null : e - c.baseline; }).filter(x => x !== null);
+  const avg = deltas.length ? deltas.reduce((a, b) => a + b, 0) / deltas.length : null;
+  const yourCol = { student: 'Baseline (Week 1)', faculty: 'Faculty (Week 14)', owner: 'Owner (Week 14)' }[role];
+  const locked = d.student.grade_state !== 'open';
+
+  return `
+  <div class="grid2 wide">
+    <section class="panel${anim(1)}">
+      <div class="phead"><div><span class="label">Skill ledger · scale 1–5</span><h3>Competence profile</h3>
+        <p>${locked ? 'Ratings are locked with the grade.' : `You rate the ${esc(yourCol)} column: click a block to set a whole point, or its left half for a half point.`}${!vis.faculty || !vis.parent ? ` ${role === 'student' ? 'Your faculty mentor’s and business owner’s ratings' : 'The faculty mentor’s ratings'} stay private until the grade is released.` : ''}</p></div></div>
+      <div class="comp-table">
+        <div class="comp-row head"><span class="label">Competency</span><span class="label">Baseline · STU</span><span class="label">Faculty · FAC</span><span class="label">Owner · OWN</span><span class="label" style="text-align:right" title="Growth">Δ</span></div>
+        ${rows}
+      </div>
+    </section>
+    <section class="panel${anim(2)}">
+      <div class="phead"><div><span class="label">Visual</span><h3>Competency radar</h3><p>Week 1 baseline against Week 14 ratings.</p></div></div>
+      <div class="legend" style="margin-bottom:8px"><span><i style="background:#94a3b8"></i>Baseline</span><span><i style="background:var(--faculty)"></i>Faculty</span><span><i style="background:var(--owner)"></i>Owner</span></div>
+      ${radar(d.competence)}
+      <div class="growth"><div><span>Average growth</span><br><span class="label" style="color:#8b95a1">Wk 14 avg − Wk 1</span></div><b>${avg === null ? '—' : (avg >= 0 ? '+' : '−') + `<span data-count="${Math.abs(avg).toFixed(1)}" data-dec="1">${Math.abs(avg).toFixed(1)}</span>`}</b></div>
+    </section>
+  </div>`;
+}
+
+function radar(rows) {
+  const W = 440, H = 340, cx = 220, cy = 168, R = 118, n = rows.length;
+  const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * R * v / 5, cy + Math.sin(a) * R * v / 5]; };
+  const rings = [1, 2, 3, 4, 5].map(v => `<polygon points="${rows.map((_, i) => pt(i, v).join(',')).join(' ')}" fill="none" stroke="${v === 5 ? '#bcc3ca' : '#e1e4e7'}" ${v < 5 ? 'stroke-dasharray="3 3"' : ''}/>`).join('');
+  const axes = rows.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 5)[0]}" y2="${pt(i, 5)[1]}" stroke="#d6dade"/>`).join('');
+  const scale = [1, 2, 3, 4, 5].map(v => `<text x="${cx + 4}" y="${cy - R * v / 5 + 3}" font-size="9" fill="#69737e" font-family="IBM Plex Mono, monospace">${v}</text>`).join('');
+  const labels = rows.map((c, i) => {
+    const [x, y] = pt(i, 6.1);
+    const anchor = Math.abs(x - cx) < 4 ? 'middle' : x > cx ? 'start' : 'end';
+    return `<text x="${x}" y="${y + 4}" text-anchor="${anchor}" font-size="11" font-weight="500" fill="#39424d" font-family="IBM Plex Mono, monospace" letter-spacing=".04em">${esc(comp(c.id).short.toUpperCase())}</text>`;
+  }).join('');
+  const series = (field, color, fill) => {
+    const pts = rows.map((c, i) => c[field] === null ? null : pt(i, c[field])).filter(Boolean);
+    if (!pts.length) return '';
+    const poly = pts.length >= 3 ? `<polygon class="series" points="${pts.map(p => p.join(',')).join(' ')}" fill="${fill}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>` : '';
+    return poly + pts.map(p => `<rect class="pt" x="${p[0] - 3.5}" y="${p[1] - 3.5}" width="7" height="7" fill="${color}"/>`).join('');
+  };
+  return `<svg class="radar" viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar chart of competency ratings">
+    ${rings}${axes}${scale}
+    ${series('baseline', '#94a3b8', 'rgba(148,163,184,.12)')}
+    ${series('faculty', '#2b4cf2', 'rgba(43,76,242,.10)')}
+    ${series('parent', '#e0560e', 'rgba(224,86,14,.10)')}
+    ${labels}
+  </svg>`;
+}
+
+// ----- marks / grade
+function gauge(total, band) {
+  const L = Math.PI * 100;
+  const color = { good: '#57d68d', ok: '#8ea1ff', warn: '#ffc21a', bad: '#ff6b66' }[band?.tone] || '#ffc21a';
+  const ticks = Array.from({ length: 11 }, (_, i) => {
+    const a = Math.PI - i * Math.PI / 10, r1 = 112, r2 = i % 5 === 0 ? 122 : 118;
+    return `<line x1="${140 + Math.cos(a) * r1}" y1="${130 - Math.sin(a) * r1}" x2="${140 + Math.cos(a) * r2}" y2="${130 - Math.sin(a) * r2}" stroke="#5d6772" stroke-width="1.5"/>`;
+  }).join('');
+  return `<svg class="gauge" viewBox="0 0 280 150" aria-label="Score ${total} out of 100">
+    ${ticks}
+    <path class="arc-bg" d="M40 130 A100 100 0 0 1 240 130" fill="none" stroke-width="16"/>
+    <path class="arc" d="M40 130 A100 100 0 0 1 240 130" fill="none" stroke="${color}" stroke-width="16" stroke-dasharray="${L}" stroke-dashoffset="${L}" data-dash="${L * (1 - total / 100)}"/>
+    <text x="140" y="118" text-anchor="middle" font-size="46" font-weight="600" fill="#fff" data-count="${total}">${total}</text>
+    <text x="140" y="142" text-anchor="middle" font-size="11" fill="#8b95a1" letter-spacing="1">OF 100</text>
+    <text x="36" y="148" font-size="9" fill="#5d6772">0</text><text x="236" y="148" font-size="9" fill="#5d6772">100</text>
+  </svg>`;
+}
+
+function tabGrade(d) {
+  const role = d.viewerRole, can = d.can, s = d.student;
+  const crits = S.config.rubric.map((def, i) => {
+    const r = d.rubric.find(x => x.id === def.id);
+    const editable = (def.owner === 'faculty' && can.scoreFaculty) || (def.owner === 'owner' && can.scoreOwner);
+    const by = `<span class="tag ${def.owner}">${def.owner === 'owner' ? 'OWN · owner' : 'FAC · faculty'}</span>`;
+    const color = def.owner === 'owner' ? 'var(--owner)' : 'var(--faculty)';
+    let control = '';
+    if (!r.visible) control = `<p class="hidden">${ICON.lock}Shared when faculty release the grade.</p>`;
+    else if (editable) control = `<div class="slider" style="--sc:${color}"><label class="sr" for="c-${def.id}">${esc(def.title)} score</label><input type="range" id="c-${def.id}" min="0" max="${def.max}" step="1" value="${r.score ?? 0}" data-act="score" data-crit="${def.id}"><div class="ticks">${Array.from({ length: def.max + 1 }, () => '<i></i>').join('')}</div></div>`;
+    const val = r.visible ? (r.score === null ? `<span class="muted small">Not scored</span>` : `${r.score}<small>/${def.max}</small>`) : `<small>—/${def.max}</small>`;
+    return `<div class="crit">
+      <div class="row"><div class="t"><strong>${esc(def.title)}</strong> ${by}<p>${esc(def.desc)}</p></div><div class="val" id="v-${def.id}">${val}</div></div>
+      ${control}
+    </div>`;
+  }).join('');
+
+  const t = d.totals;
+  let side;
+  if (role === 'faculty' || s.grade_state === 'released') {
+    side = `<section class="scorecard${anim(2)}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+        <span class="label">${t.complete ? 'Final score' : 'Running score'}</span>
+        ${t.band ? `<span class="tag ${t.band.tone}">${esc(t.band.label)}</span>` : '<span class="tag dark" style="border-color:#3a424d">Incomplete</span>'}
+      </div>
+      ${gauge(t.total, t.band)}
+      <div class="parts"><div class="f"><span class="label">Faculty · max 70</span><b data-count="${t.faculty}">${t.faculty}</b></div><div class="o"><span class="label">Owner · max 30</span><b data-count="${t.owner}">${t.owner}</b></div></div>
+    </section>`;
+  } else if (role === 'owner') {
+    side = `<section class="scorecard${anim(2)}">
+      <span class="label">Your marks</span>
+      <div class="num" style="font-size:56px;font-weight:600;line-height:1"><span data-count="${t.owner}">${t.owner}</span><span style="font-size:18px;color:#8b95a1">/30</span></div>
+      <p class="note">Faculty award the other 70 marks. You'll see the final score when faculty release it.</p>
+    </section>`;
+  } else {
+    side = `<section class="scorecard${anim(2)}">
+      <span class="label">Your grade</span>
+      <div class="lockmsg">${ICON.lock}Not released yet</div>
+      <p class="note">Your faculty mentor (70 marks) and business owner (30 marks) score you in Week 14. Every mark appears here once faculty release the grade.</p>
+    </section>`;
+  }
+
+  const flag = d.flag ? `<div class="flag${anim(3)}">${ICON.warn}<span>${esc(d.flag)}</span></div>` : '';
+  let lockbox = '';
+  if (role === 'faculty') {
+    const st = s.grade_state;
+    lockbox = `<section class="panel${anim(4)}">
+      <div class="phead"><div><span class="label">Workflow</span><h3>Final grade</h3></div></div>
+      <div class="steps3" style="margin-bottom:14px"><span class="on">1 · Open</span><span class="${st !== 'open' ? 'on' : ''}">2 · Locked</span><span class="${st === 'released' ? 'on' : ''}">3 · Released</span></div>
+      ${st === 'open' ? `<p class="small muted" style="margin-bottom:12px">${t.complete ? 'All five criteria are scored. Locking freezes marks and ratings.' : 'Locking unlocks once all five criteria, including the owner’s two, are scored.'}</p>
+        <button class="btn primary" data-act="grade" data-ga="lock" ${can.lock ? '' : 'aria-disabled="true"'}>${ICON.lock}Lock grade</button>` : ''}
+      ${st === 'locked' ? `<p class="lockstate" style="margin-bottom:12px">${ICON.lock}Locked. Student and owner can't see the total yet.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn good" data-act="grade" data-ga="release">${ICON.eye}Release grade</button><button class="btn" data-act="grade" data-ga="unlock">${ICON.unlock}Unlock</button></div>` : ''}
+      ${st === 'released' ? `<p class="lockstate" style="color:var(--good)">${ICON.check}Released to student and owner.</p>` : ''}
+    </section>`;
+  }
+
+  const hit = t.band?.label;
+  const bands = `<section class="panel${anim(5)}"><div class="phead"><div><span class="label">Reference</span><h3>Performance bands</h3></div></div><div class="bands">${S.config.bands.map((b, i) => {
+    const hi = i === 0 ? 100 : S.config.bands[i - 1].min - 1;
+    return `<div class="${b.label === hit ? 'hit' : ''}"><span class="tag ${b.tone}">${b.min === 0 ? `&lt;${S.config.bands[i - 1].min}` : `${b.min}–${hi}`}</span><span>${esc(b.label)}</span></div>`;
+  }).join('')}</div></section>`;
+
+  const intro = {
+    faculty: s.grade_state === 'open' ? 'Drag to score the three faculty criteria (70 marks). Each score saves when you let go. The owner’s two scores appear as they arrive.' : 'Marks are locked.',
+    owner: s.grade_state === 'open' ? 'Drag to score the two criteria you are best placed to judge (30 marks). Each score saves when you let go. Faculty criteria stay hidden until release.' : 'Marks are locked.',
+    student: s.grade_state === 'released' ? 'Your released marks for each criterion.' : 'Marks appear here once faculty release them.'
+  }[role];
+
+  return `
+  <div class="grid2">
+    <section class="panel${anim(1)}">
+      <div class="phead"><div><span class="label">Rubric · 100 marks · 70 / 30 split</span><h3>Evaluation rubric</h3><p>${esc(intro)}</p></div></div>
+      ${crits}
+    </section>
+    <div class="col">${side}${flag}${lockbox}${bands}</div>
+  </div>`;
+}
+
+// ----- portfolio
+function tabPortfolio(d) {
+  const editable = d.can.editChecklist;
+  const map = Object.fromEntries(d.checklist.items.map(i => [i.id, i]));
+  const all = S.config.checklist.flatMap(g => g.items);
+  const itemName = (id) => all.find(i => i.id === id)?.text.split(':')[0] || milestone(id)?.title || id;
+  const groups = S.config.checklist.map((g, gi) => {
+    const done = g.items.filter(i => map[i.id].done).length;
+    return `<section class="panel pf-group${anim(2 + gi)}">
+      <div class="phead"><div><span class="label">${esc(g.meta)}</span><h3>${esc(g.group)}</h3></div><span class="tag ${done === g.items.length ? 'good' : ''}">${done}/${g.items.length}</span></div>
+      ${g.items.map(i => {
+        const st = map[i.id];
+        const files = d.files.filter(f => f.item_id === i.id);
+        const mark = `<button type="button" class="check ${st.done ? 'on' : ''}" ${editable ? `data-act="check" data-item="${i.id}"` : 'disabled'} aria-pressed="${st.done}" aria-label="${esc(i.text)}">${ICON.check}</button>`;
+        const ev = editable
+          ? `${uploadSlot(i.id)}<div class="ev"><label class="sr" for="ev-${i.id}">Evidence link or note</label><input type="text" id="ev-${i.id}" data-item="${i.id}" maxlength="500" placeholder="…or paste a link / note" value="${esc(st.evidence)}"><button type="button" class="btn sm" data-act="evidence" data-item="${i.id}" title="Save link or note">${ICON.save}</button></div>`
+          : (st.evidence ? `<span class="evv">${ICON.link.replace('<svg', '<svg width="12" height="12"')}${esc(st.evidence)}</span>` : '');
+        return `<div class="pf-item ${st.done ? 'done' : ''}" ${editable ? `data-drop="${i.id}"` : ''}>${mark}<div><span class="txt">${esc(i.text)}</span>${st.updated_at && st.done ? `<div class="label" style="margin-top:2px">Ticked ${esc(fmtDate(st.updated_at))}</div>` : ''}${fileChips(files, d, true)}${ev}</div></div>`;
+      }).join('')}
+    </section>`;
+  }).join('');
+  const register = d.files.length ? `<table class="ftable"><thead><tr><th>File</th><th>Attached to</th><th>Uploaded</th><th>Size</th><th></th></tr></thead><tbody>${d.files.slice().reverse().map(f => {
+    const ext = fileExt(f.name);
+    return `<tr><td><span class="ext x-${esc(ext)}">${esc(ext.toUpperCase())}</span> <a href="/api/files/${f.id}" download>${esc(f.name)}</a></td><td>${esc(itemName(f.item_id))}</td><td><span class="num small">${esc(fmtDate(f.at))}</span> · ${esc(f.by)}</td><td class="num small">${esc(fmtSize(f.size))}</td>
+      <td style="text-align:right;white-space:nowrap">${VIEWABLE.includes(ext) ? `<a class="fbtn" href="/api/files/${f.id}?view=1" target="_blank" rel="noopener" title="Open">${ICON.eye}</a>` : ''}<a class="fbtn" href="/api/files/${f.id}" download title="Download">${ICON.download}</a></td></tr>`;
+  }).join('')}</tbody></table>` : `<div class="empty">${ICON.file}<span>${editable ? 'No files yet. Upload a file on any item above, or drag a file onto it.' : 'The student has not uploaded any files yet.'}</span></div>`;
+  return `
+  <section class="panel${anim(1)}">
+    <div class="pf-top">
+      <div class="big"><span data-count="${d.checklist.pct}">${d.checklist.pct}</span>%</div>
+      <div><span class="label">${d.checklist.done} of ${d.checklist.total} deliverable items complete · ${d.files.length} file${d.files.length === 1 ? '' : 's'} uploaded</span><h3 style="margin:4px 0 10px">Portfolio & submissions</h3>
+        <div class="pf-bar">${all.map(i => `<i class="${map[i.id].done ? 'on' : ''}" title="${esc(i.text)}"></i>`).join('')}</div>
+        <p class="small muted" style="margin-top:8px">${editable ? 'Upload files (or drag them onto an item) as evidence: an upload ticks the item. You can also paste a link or note.' : 'Maintained by the student. You can open and download every file.'}</p></div>
+    </div>
+  </section>
+  <div class="grid3">${groups}</div>
+  <section class="panel${anim(5)}">
+    <div class="phead"><div><span class="label">Evidence register</span><h3>All files</h3><p>Every file attached to this project, newest first. Faculty and the business owner see the same list.</p></div><span class="tag">${d.files.length}</span></div>
+    <div class="table-wrap">${register}</div>
+  </section>`;
+}
+
+// ----- discussion
+function tabDiscussion(d) {
+  const msgs = d.comments.map((c, i) => {
+    const me = c.name === S.me.name;
+    return `<div class="msg ${me ? 'me' : ''}${anim(i)}">${avatar(c.name, c.role)}<div class="bubble"><div class="meta"><strong>${esc(c.name)}</strong><span class="tag ${c.role}">${CODE[c.role]}</span><span title="${esc(fmtTime(c.at))}">${esc(ago(c.at))}</span></div><div class="body">${esc(c.text)}</div></div></div>`;
+  }).join('');
+  return `
+  <section class="panel" style="max-width:860px">
+    <div class="phead"><div><span class="label">Shared channel · 3 participants</span><h3>Discussion</h3><p>The student, faculty mentor and business owner all read this thread.</p></div><span class="tag">${d.comments.length} messages</span></div>
+    <div class="thread">${msgs || `<div class="empty">${ICON.send}<span>No messages yet. Start the conversation below.</span></div>`}</div>
+    <form id="commentForm" class="compose">
+      <label class="sr" for="commentText">Message</label>
+      <textarea id="commentText" maxlength="2000" placeholder="Write a message… (Ctrl+Enter to send)" data-counter="cCount"></textarea>
+      <div class="actions"><span class="label">Safe-harbour: no raw ₹ figures · <span id="cCount">0/2000</span></span><button class="btn primary" type="submit">${ICON.send}Send</button></div>
+    </form>
+  </section>`;
+}
+
+// ---------------------------------------------------------------- guide
+function renderGuide() {
+  const c = S.config;
+  const roleCards = [
+    ['student', 'Resident consultant', ['Writes the Week 2 pitch and picks a tier', 'Rates own Week 1 baseline', 'Keeps the portfolio checklist and evidence', 'Sees marks and others’ ratings only after release']],
+    ['faculty', 'Academic mentor · 70%', ['Sees only assigned students', 'Approves scope, audits frameworks and data', 'Scores 3 criteria (70 marks) and Week 14 ratings', 'Locks and releases the final grade']],
+    ['owner', 'Industry sponsor · 30%', ['Sees only their family member’s project', 'Signs off data and budget, observes the pilot', 'Scores 2 criteria (30 marks) and Week 14 ratings', 'Faculty marks and ratings stay hidden until release']]
+  ];
+  return `
+  <section class="pagehead${anim(0)}"><div><span class="label">Reference · BBA outcome-based education</span><h1>Framework guide</h1><p>How the assignment works, what each person sees, and how complexity tiers and domains are set up.</p></div>
+    <div class="actions"><button class="btn" data-act="print">${ICON.print}Print guide</button></div></section>
+  <div class="roles3">${roleCards.map(([r, t, items], i) => `<section class="panel${anim(1 + i)}" style="--c:var(--${r})"><span class="tag ${r}">${CODE[r]} · ${esc(ROLE[r])}</span><h3 style="margin-top:10px">${esc(t)}</h3><ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}</div>
+  <section class="safe${anim(4)}">${ICON.shield}<div><b>Confidentiality safe-harbour.</b> Students may index or mask sensitive figures (baseline revenue = 100, “+12% lift”, margins as percentages instead of ₹). Faculty grade ratio logic and method, never family wealth. The owner checks accuracy privately in Week 14.</div></section>
+  <section><span class="label">Scope control</span><h2 style="margin:4px 0 14px">Complexity tiers</h2>
+  <div class="guide-tiers">${[1, 2, 3].map((n, i) => { const t = c.tiers[n]; return `<section class="panel hover${anim(5 + i)}"><span class="tag">${esc(t.badge)}</span><h3 style="margin-top:10px">${esc(t.title)}</h3><dl><dt class="label">Data & operational access</dt><dd>${esc(t.access)}</dd><dt class="label">Capital & customer risk</dt><dd>${esc(t.risk)}</dd><dt class="label">Expected deliverable</dt><dd>${esc(t.deliverable)}</dd></dl></section>`; }).join('')}</div></section>
+  <section class="panel${anim(8)}">
+    <div class="phead"><div><span class="label">Customisation</span><h2>Domain matrix</h2><p>Each generic classroom task is replaced by a family-business intervention with a measurable outcome.</p></div></div>
+    <div class="dm head"><span class="label">Domain</span><span class="label">Generic classroom task</span><span class="label">Family business version</span><span class="label">Value added</span></div>
+    ${c.domains.map(dm => `<div class="dm"><div><span class="tag dark">${esc(dm.domain)}</span></div><div class="gen">${esc(dm.generic)}</div><div>${esc(dm.custom)}</div><div class="val">${esc(dm.valueAdd)}</div></div>`).join('')}
+  </section>
+  <section class="panel${anim(9)}">
+    <div class="phead"><div><span class="label">Assessment</span><h2>Rubric · 100 marks</h2></div></div>
+    <div class="bands">${c.rubric.map(r => `<div><span>${esc(r.title)} <span class="tag ${r.owner}">${r.owner === 'owner' ? 'OWN' : 'FAC'}</span></span><b class="num">${r.max}</b></div>`).join('')}</div>
+  </section>`;
+}
+
+// ---------------------------------------------------------------- actions
+async function mutate(method, url, body, okMsg, btn) {
+  btn?.classList.add('busy');
+  try {
+    const [res] = await Promise.all([api(method, url, body), sleep(250)]); // brief, visible feedback
+    S.detail = res;
+    await loadStudents();
+    animate = false;
+    await render();
+    if (okMsg) toast(okMsg);
+    return true;
+  } catch (e) {
+    btn?.classList.remove('busy');
+    toast(e.message, 'err');
+    if (e.status === 401) { S.me = null; animate = true; render(); }
+    return false;
+  }
+}
+
+async function login(uid, btn) {
+  btn?.classList.add('busy');
+  try {
+    await Promise.all([api('POST', '/api/login', { userId: Number(uid) }), sleep(300)]);
+    S.me = (await api('GET', '/api/me')).user;
+    S.detail = null; S.filter = 'all'; S.search = '';
+    await loadStudents();
+    toast(`Signed in as ${S.me.name} · ${ROLE[S.me.role]}`, 'info');
+    animate = true;
+    history.replaceState(null, '', location.pathname);
+    go(homeHash());
+  } catch (e) { btn?.classList.remove('busy'); toast(e.message, 'err'); }
+}
+
+async function logout() {
+  await api('POST', '/api/logout').catch(() => {});
+  const name = S.me?.name;
+  S.me = null; S.detail = null; S.students = []; S.bellOpen = false;
+  history.replaceState(null, '', location.pathname);
+  animate = true;
+  await render();
+  if (name) toast(`Signed out ${name}`, 'info');
+}
+
+// Ripple on press, for every button-like control.
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.btn, .role-card');
+  if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect();
+  const s = document.createElement('span');
+  s.className = 'rip';
+  s.style.left = `${e.clientX - r.left}px`;
+  s.style.top = `${e.clientY - r.top}px`;
+  if (b.classList.contains('role-card')) { s.style.position = 'absolute'; s.style.width = s.style.height = '60px'; s.style.margin = '-30px 0 0 -30px'; s.style.borderRadius = '50%'; s.style.background = 'currentColor'; s.style.opacity = '.12'; s.style.animation = 'ripple .6s ease-out forwards'; s.style.pointerEvents = 'none'; }
+  b.appendChild(s);
+  setTimeout(() => s.remove(), 650);
+});
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+  else if (e.key === '/' && !e.target.closest('input, textarea, select') && S.me) { e.preventDefault(); openPalette(); }
+  else if (e.key === 'Escape' && S.bellOpen) { S.bellOpen = false; animate = false; render(); }
+});
+
+document.addEventListener('click', (e) => {
+  if (S.bellOpen && !e.target.closest('.rel')) { S.bellOpen = false; animate = false; render(); }
+});
+
+app.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.tagName === 'SELECT') return;
+  const act = el.dataset.act;
+  const sid = S.detail?.student.id;
+  if (el.getAttribute('aria-disabled') === 'true') {
+    e.preventDefault();
+    const why = act === 'grade' ? 'Score all five criteria (including the owner’s two) before locking.' : act === 'complete' ? 'Fill in and save the title, problem, domain and tier first.' : 'Not available yet.';
+    toast(why, 'info');
+    el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 260 });
+    return;
+  }
+  if (act === 'login') return login(el.dataset.uid, el);
+  if (act === 'login-other') return login(document.getElementById('otherUser').value, el);
+  if (act === 'logout') return logout();
+  if (act === 'palette') { e.preventDefault(); return openPalette(); }
+  if (act === 'bell') { e.stopPropagation(); S.bellOpen = !S.bellOpen; animate = false; return render(); }
+  if (act === 'toggle-nav') { S.navOpen = !S.navOpen; document.querySelector('.shell').classList.toggle('nav-open', S.navOpen); return; }
+  if (act === 'filter') { S.filter = el.dataset.f; animate = false; return render(); }
+  if (act === 'clear-filter') { S.filter = 'all'; S.search = ''; animate = false; return render(); }
+  if (act === 'sort') { const k = el.dataset.k; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; animate = false; return render(); }
+  if (act === 'open') return go(`#/s/${el.dataset.sid}/overview`);
+  if (act === 'export') return exportCsv();
+  if (act === 'print') { toast('Opening print dialog · choose “Save as PDF” to export', 'info'); setTimeout(() => window.print(), 300); return; }
+  if (act === 'complete') {
+    const key = el.dataset.key;
+    const note = document.getElementById(`note-${key}`)?.value || '';
+    return mutate('POST', `/api/students/${sid}/milestones/${key}`, { note }, `Done · ${milestone(key).title}`, el);
+  }
+  if (act === 'request-changes') {
+    const ta = document.getElementById('note-f_scope');
+    if (!ta.value.trim()) { toast('Write what needs to change in the comment box first', 'info'); ta.focus(); return; }
+    if (!await confirmDialog({ title: 'Send the pitch back?', body: 'The student will see your comment in the discussion and must resubmit the pitch.', ok: 'Send back' })) return;
+    return mutate('POST', `/api/students/${sid}/request-changes`, { note: ta.value }, 'Pitch sent back to the student', el);
+  }
+  if (act === 'grade') {
+    const ga = el.dataset.ga;
+    const cfg = {
+      lock: { title: 'Lock this grade?', body: 'Marks and competence ratings are frozen until you unlock. The student and owner still cannot see the total.', ok: 'Lock grade', tone: 'primary' },
+      release: { title: 'Release the grade?', body: 'The student and the business owner will see every mark and the final total. This cannot be undone in the prototype.', ok: 'Release grade', tone: 'good' },
+      unlock: { title: 'Unlock the grade?', body: 'Marks and ratings become editable again.', ok: 'Unlock', tone: 'primary' }
+    }[ga];
+    if (!await confirmDialog({ ...cfg, label: 'Final grade' })) return;
+    return mutate('POST', `/api/students/${sid}/grade/${ga}`, null, { lock: 'Grade locked', release: 'Grade released to student and owner', unlock: 'Grade unlocked' }[ga], el);
+  }
+  if (act === 'rate' || act === 'rate-clear') {
+    let value = null;
+    if (act === 'rate') {
+      const n = Number(el.dataset.n), r = el.getBoundingClientRect();
+      value = (e.clientX - r.left) < r.width / 2 && n > 1 ? n - 0.5 : n;
+    }
+    return mutate('PUT', `/api/students/${sid}/competence`, { compId: el.dataset.comp, value }, value === null ? 'Rating cleared' : `${comp(el.dataset.comp).label}: ${value.toFixed(1)}/5 saved`);
+  }
+  if (act === 'check') {
+    const item = el.dataset.item, done = !el.classList.contains('on');
+    el.classList.toggle('on', done);
+    const ev = document.getElementById(`ev-${item}`)?.value || '';
+    return mutate('PUT', `/api/students/${sid}/checklist`, { itemId: item, done, evidence: ev }, done ? 'Item ticked' : 'Item unticked');
+  }
+  if (act === 'tp') {
+    if (e.target.closest('a, button, input, label')) return;
+    const k = el.dataset.key;
+    S.openTp.has(k) ? S.openTp.delete(k) : S.openTp.add(k);
+    animate = false; return render();
+  }
+  if (act === 'tp-open') {
+    S.openTp.add(el.dataset.key); animate = false; await render();
+    const t = document.querySelector(`.tp[data-key="${el.dataset.key}"]`);
+    t?.scrollIntoView({ behavior: 'smooth', block: 'center' }); t?.classList.add('flash');
+    return;
+  }
+  if (act === 'jump-week') {
+    const g = document.getElementById(`wk-${el.dataset.w}`);
+    g?.scrollIntoView({ behavior: 'smooth', block: 'start' }); g?.classList.remove('flash'); void g?.offsetWidth; g?.classList.add('flash');
+    return;
+  }
+  if (act === 'to-action') {
+    const n = document.querySelector('.next');
+    n?.scrollIntoView({ behavior: 'smooth', block: 'start' }); n?.querySelector('textarea, .btn')?.focus({ preventScroll: true });
+    return;
+  }
+  if (act === 'file-del') {
+    if (!await confirmDialog({ title: 'Remove this file?', body: 'The file is deleted from the project. Faculty and the owner will no longer see it.', ok: 'Remove file', label: 'Portfolio' })) return;
+    return mutate('DELETE', `/api/files/${el.dataset.fid}`, null, 'File removed', el);
+  }
+  if (act === 'evidence') {
+    const item = el.dataset.item;
+    const done = el.closest('.pf-item').querySelector('.check').classList.contains('on');
+    return mutate('PUT', `/api/students/${sid}/checklist`, { itemId: item, done, evidence: document.getElementById(`ev-${item}`).value }, 'Evidence saved', el);
+  }
+});
+
+app.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tp[data-act="tp"]')) { e.preventDefault(); e.target.click(); return; }
+  if (e.key === 'Enter' && e.target.matches('tr[data-act="open"]')) go(`#/s/${e.target.dataset.sid}/overview`);
+  if (e.key === 'Enter' && e.target.matches('.ev input')) { e.preventDefault(); e.target.nextElementSibling?.click(); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'commentText') document.getElementById('commentForm').requestSubmit();
+});
+
+app.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'search') {
+    S.search = el.value;
+    const tb = document.getElementById('tbody');
+    if (tb) tb.innerHTML = tableBody(S.me.role === 'faculty');
+    const shown = document.querySelector('.panel .phead .tag');
+    if (shown) shown.textContent = `${filteredStudents().length} shown`;
+    return;
+  }
+  if (el.dataset.counter) { const c = document.getElementById(el.dataset.counter); if (c) c.textContent = `${el.value.length}/${el.maxLength}`; }
+  if (el.dataset.act === 'score') {
+    fillSlider(el);
+    const def = S.config.rubric.find(r => r.id === el.dataset.crit);
+    const v = document.getElementById(`v-${def.id}`);
+    v.innerHTML = `${Number(el.value)}<small>/${def.max}</small>`;
+    v.classList.remove('bump'); void v.offsetWidth; v.classList.add('bump');
+  }
+});
+
+app.addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset.upload) { const files = [...el.files]; el.value = ''; return uploadFiles(el.dataset.upload, files); }
+  const sid = S.detail?.student.id;
+  if (el.id === 'weekSel') {
+    try {
+      await api('PUT', '/api/settings/week', { week: Number(el.value) });
+      S.config = await api('GET', '/api/config');
+      await loadStudents();
+      if (sid) S.detail = await api('GET', `/api/students/${sid}`);
+      animate = true;
+      await render();
+      toast(`Semester moved to week ${el.value} · deadlines recalculated`, 'info');
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+  if (el.dataset.act === 'score') {
+    const def = S.config.rubric.find(r => r.id === el.dataset.crit);
+    return mutate('PUT', `/api/students/${sid}/rubric`, { criterionId: def.id, score: Number(el.value) }, `${def.title}: ${el.value}/${def.max} saved`);
+  }
+});
+
+// Drag and drop files onto a portfolio item or upload box.
+let dragEl = null;
+app.addEventListener('dragover', (e) => {
+  const t = e.target.closest('[data-drop]');
+  if (!t || !e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (dragEl !== t) { dragEl?.classList.remove('drag'); dragEl = t; t.classList.add('drag'); }
+});
+app.addEventListener('dragleave', (e) => {
+  if (dragEl && !dragEl.contains(e.relatedTarget)) { dragEl.classList.remove('drag'); dragEl = null; }
+});
+app.addEventListener('drop', (e) => {
+  const t = e.target.closest('[data-drop]');
+  dragEl?.classList.remove('drag'); dragEl = null;
+  if (!t || !e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  uploadFiles(t.dataset.drop, e.dataTransfer.files);
+});
+window.addEventListener('dragover', (e) => e.preventDefault()); // dropping outside a box must not open the file
+window.addEventListener('drop', (e) => { if (!e.target.closest?.('[data-drop]')) e.preventDefault(); });
+
+app.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const sid = S.detail?.student.id;
+  const btn = e.target.querySelector('[type=submit]');
+  if (e.target.id === 'proposalForm') {
+    const tier = e.target.querySelector('input[name=tier]:checked');
+    return mutate('PUT', `/api/students/${sid}/proposal`, {
+      project_title: document.getElementById('pTitle').value,
+      problem: document.getElementById('pProblem').value,
+      domain: document.getElementById('pDomain').value,
+      tier: tier ? Number(tier.value) : null
+    }, 'Proposal saved', btn);
+  }
+  if (e.target.id === 'commentForm') {
+    const ta = document.getElementById('commentText');
+    if (!ta.value.trim()) { toast('Write a message first', 'info'); ta.focus(); return; }
+    const ok = await mutate('POST', `/api/students/${sid}/comments`, { text: ta.value }, 'Message sent', btn);
+    if (ok) document.getElementById('commentText')?.focus();
+  }
+});
+
+boot();
+}
