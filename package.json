@@ -10,7 +10,7 @@
     "reset": "node --no-warnings server.js --reset"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": "24.x"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0"
