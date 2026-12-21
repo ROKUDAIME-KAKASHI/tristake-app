@@ -162,6 +162,10 @@ function openPalette() {
   q.focus();
 }
 
+// Sidebar collapse (Classic and Portal), remembered between visits.
+S.sideMin = localStorage.getItem('sideMin') === '1';
+const SIDECOL = () => `<button type="button" class="sidecol" data-act="side-min" aria-pressed="${S.sideMin}" aria-label="${S.sideMin ? 'Expand menu' : 'Collapse menu'}" title="${S.sideMin ? 'Expand menu' : 'Collapse menu'}">${I('<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>')}</button>`;
+
 // ---------------------------------------------------------------- routing
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -228,6 +232,8 @@ async function render() {
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
   document.body.classList.toggle('lite-on', useLite() || !S.me);
+  document.body.classList.toggle('side-min', S.sideMin);
+  document.querySelectorAll('.side nav a, .jside nav a').forEach(a => { if (!a.title) a.title = a.querySelector('span')?.textContent.trim() || ''; });
   renderDesignSwitch();
   const run = animate;
   animate = false;
@@ -458,7 +464,7 @@ function renderShell(body, r) {
   app.innerHTML = `
   <div class="shell ${S.navOpen ? 'nav-open' : ''}">
     <aside class="side" aria-label="Main">
-      <div class="brand jbrand">${JLOGO_W}<small>Family Business Project</small></div>
+      <div class="brand jbrand">${JLOGO_W}<small>Family Business Project</small>${SIDECOL()}</div>
       <span class="navlabel label">Workspace</span>
       <nav>${nav}</nav>
       <div class="sys">
@@ -1291,6 +1297,12 @@ app.addEventListener('click', async (e) => {
   }
   if (act === 'login') return login(el.dataset.uid, el);
   if (act === 'logout') return logout();
+  if (act === 'side-min') {
+    S.sideMin = !S.sideMin; localStorage.setItem('sideMin', S.sideMin ? '1' : '0');
+    document.body.classList.toggle('side-min', S.sideMin);
+    document.querySelectorAll('.sidecol').forEach(b => { const l = S.sideMin ? 'Expand menu' : 'Collapse menu'; b.setAttribute('aria-pressed', S.sideMin); b.setAttribute('aria-label', l); b.title = l; });
+    return;
+  }
   if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
   if (act === 'bell') { e.stopPropagation(); S.bellOpen = !S.bellOpen; animate = false; return render(); }
@@ -1806,7 +1818,7 @@ function jPortal(d, tab) {
       </div>`;
   }
   return `<div class="lite jn portal">
-    <aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
+    <aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
       <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
       <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
     </aside>
@@ -2177,7 +2189,7 @@ function sSide(d, t) {
         .map(([k, l, ic, n]) => `<a href="#/s/${d.student.id}/${k}" class="${t === k ? 'on' : ''}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')
     : `<a href="#/students" class="on">${JI.home}<span>Dashboard</span></a>`;
   const others = S.students.slice(0, 12).map(s => `<a href="#/s/${s.id}/overview" class="jsub ${d && d.student.id === s.id ? 'on' : ''}">${avatar(s.name, 'student')}<span>${esc(s.name)}</span>${s.myActions.length ? '<i class="jdot"></i>' : ''}</a>`).join('');
-  return `<aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
+  return `<aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
     <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
     ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
     <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
