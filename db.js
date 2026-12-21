@@ -109,6 +109,18 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL
 );
 
+-- Feedback the student must act on: from mentor / family notes, or added by hand.
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  source TEXT NOT NULL,           -- ms:<touchpoint key> | changes | manual
+  text TEXT NOT NULL,
+  by_user INTEGER REFERENCES users(id),
+  at TEXT NOT NULL,
+  done_at TEXT,
+  done_note TEXT
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -116,7 +128,7 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 // Children first, so foreign keys never block the drop.
-const TABLES = ['sessions', 'activity', 'comments', 'milestone_status', 'files', 'checklist_status',
+const TABLES = ['todos', 'sessions', 'activity', 'comments', 'milestone_status', 'files', 'checklist_status',
   'rubric_scores', 'competence', 'students', 'users', 'settings'];
 
 function daysAgo(n, hour = 11) {
@@ -393,6 +405,12 @@ async function openDb({ reset = false } = {}) {
       // Another server instance seeded at the same moment: fine, as long as the data is there now.
       if ((await db.get('SELECT COUNT(*) AS n FROM users')).n === 0) throw e;
     }
+  }
+  // Once per database: turn earlier mentor / family notes into to-dos for the student.
+  if ((await db.run("INSERT OR IGNORE INTO settings (key, value) VALUES ('todos_v1', '1')")).changes === 1) {
+    await db.run(`INSERT INTO todos (student_id, source, text, by_user, at)
+      SELECT student_id, 'ms:' || key, TRIM(note), by_user, at FROM milestone_status
+      WHERE key IN ('f_scope', 'f_audit', 'o_pilot') AND note IS NOT NULL AND LENGTH(TRIM(note)) > 12`);
   }
   return db;
 }

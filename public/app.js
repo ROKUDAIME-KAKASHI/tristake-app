@@ -955,6 +955,7 @@ function tabOverview(d) {
       </section>
     </div>
     <div class="col">
+      ${(d.todos || []).length || d.can.addTodo ? lTodos(d) : ''}
       ${proposalCard(d)}
       <section class="panel${anim(4)}">
         <div class="phead"><div><span class="label">Audit trail</span><h3>Recent activity</h3></div></div>
@@ -1354,6 +1355,7 @@ app.addEventListener('click', async (e) => {
     document.querySelectorAll('.sidecol').forEach(b => { const l = S.sideMin ? 'Expand menu' : 'Collapse menu'; b.setAttribute('aria-pressed', S.sideMin); b.setAttribute('aria-label', l); b.title = l; });
     return;
   }
+  if (act.startsWith('todo-')) return todoAct(act, el);
   if (act === 'tpl-use' || act === 'tpl-get' || act === 'tpl-copy') return useTemplate(act, el.dataset.tpl);
   if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
@@ -1518,6 +1520,14 @@ app.addEventListener('submit', async (e) => {
   e.preventDefault();
   const sid = S.detail?.student.id;
   const btn = e.target.querySelector('[type=submit]');
+  if (e.target.id === 'todoForm') {
+    e.preventDefault();
+    const inp = document.getElementById('todoText');
+    if (!inp.value.trim()) { toast('Write what the student should do', 'info'); return inp.focus(); }
+    await mutate('POST', `/api/students/${S.detail.student.id}/todos`, { text: inp.value }, 'To-do added for the student', e.target.querySelector('button'));
+    document.getElementById('todoText')?.focus();
+    return;
+  }
   if (e.target.id === 'proposalForm') {
     const tier = e.target.querySelector('input[name=tier]:checked');
     return mutate('PUT', `/api/students/${sid}/proposal`, {
@@ -1712,6 +1722,74 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
+// ----- Feedback to-do list: mentor / family feedback the student ticks off.
+JI.todo = I('<path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>');
+S.todoEdit = null;
+const TODO_SRC = { 'ms:f_scope': 'Project approval', 'ms:f_audit': 'Evidence review', 'ms:o_pilot': 'Trial observation', changes: 'Sent back for changes', manual: 'Added as a to-do' };
+const todoOpen = (d) => (d.todos || []).filter(t => !t.done_at);
+
+function lTodos(d) {
+  const all = d.todos || [], open = todoOpen(d), done = all.filter(t => t.done_at);
+  const stu = S.me.role === 'student', first = d.student.name.split(' ')[0];
+  const canDel = (t) => d.can.addTodo && (S.me.role === 'faculty' || t.name === S.me.name);
+  const item = (t) => {
+    const editing = stu && S.todoEdit === t.id && !t.done_at;
+    return `<li class="ltodo ${t.done_at ? 'done' : ''} ${editing ? 'edit' : ''}">
+      <button type="button" class="check lcheck ${t.done_at ? 'on' : ''}" ${stu && d.can.tickTodo ? `data-act="${t.done_at ? 'todo-undo' : 'todo-start'}" data-tid="${t.id}"` : 'disabled'}
+        aria-pressed="${!!t.done_at}" aria-label="${t.done_at ? 'Done. Click to reopen' : 'Mark done'}: ${esc(t.text.slice(0, 60))}">${ICON.check}</button>
+      <div class="ltodo-b">
+        <p>${esc(t.text)}</p>
+        <small>${t.name ? `${esc(t.name)} · ` : ''}${esc(TODO_SRC[t.source] || 'Feedback')} · ${esc(ago(t.at))}</small>
+        ${t.done_at ? `<small class="ltodo-ok">${ICON.check}Done ${esc(ago(t.done_at))}${t.done_note ? ` · “${esc(t.done_note)}”` : ''}</small>` : ''}
+        ${editing ? `<div class="ltodo-f">
+          <label class="lform"><b>What did you do? <span>(optional)</span></b><textarea id="todoNote" rows="2" maxlength="500" placeholder="e.g. Added a control group to the trial tracker"></textarea></label>
+          <div class="lbtns"><button type="button" class="lb primary sm" data-act="todo-done" data-tid="${t.id}">${ICON.check}Mark done</button><button type="button" class="lb sm" data-act="todo-cancel">Cancel</button></div>
+          <small>Your mentor and family member will see this in Messages.</small></div>` : ''}
+      </div>
+      ${canDel(t) ? `<button type="button" class="lx" data-act="todo-del" data-tid="${t.id}" aria-label="Remove this to-do" title="Remove">${ICON.x}</button>` : ''}
+    </li>`;
+  };
+  const head = stu
+    ? (open.length ? `<h3>${open.length} thing${open.length === 1 ? '' : 's'} to fix</h3><p class="lsub">Feedback from your mentor and family member. Tick each one off when it is done.</p>`
+      : `<h3>Nothing to fix right now</h3><p class="lsub">When your mentor or family member asks for a change, it appears here as a to-do.</p>`)
+    : `<h3>Feedback for ${esc(first)}</h3><p class="lsub">${open.length ? `${open.length} still open` : 'Nothing open'}${done.length ? ` · ${done.length} done` : ''}. Your approval and review notes are added here automatically.</p>`;
+  return `<section class="lcard ltodos">${head}
+    ${open.length ? `<ul class="ltodo-l">${open.map(item).join('')}</ul>` : (stu ? `<div class="ltodo-empty">${ICON.check}<span>All clear. Well done.</span></div>` : '')}
+    ${d.can.addTodo ? `<form id="todoForm" class="ltodo-add"><label class="sr" for="todoText">New to-do for ${esc(first)}</label>
+      <input id="todoText" type="text" maxlength="500" placeholder="Something ${esc(first)} should fix or do…" autocomplete="off">
+      <button class="lb primary sm" type="submit">${ICON.send}Add</button></form>` : ''}
+    ${done.length ? `<details class="ltodo-donel" ${open.length ? '' : 'open'}><summary>Done (${done.length})</summary><ul class="ltodo-l">${done.map(item).join('')}</ul></details>` : ''}
+  </section>`;
+}
+function todoBanner(d) {
+  const open = todoOpen(d);
+  if (S.me.role !== 'student' || !open.length) return '';
+  const who = [...new Set(open.map(t => t.name).filter(Boolean))].join(' and ');
+  return `<a class="ltodo-ban" href="#/s/${d.student.id}/todo"><span class="ltodo-n">${open.length}</span>
+    <span><b>${open.length} thing${open.length === 1 ? '' : 's'} to fix from your feedback</b><small>${who ? `From ${esc(who)}. ` : ''}Tick each one off when it is done.</small></span>${ICON.arrow}</a>`;
+}
+async function todoAct(act, el) {
+  const sid = S.detail?.student.id, tid = el.dataset.tid;
+  if (act === 'todo-start') {
+    S.todoEdit = Number(tid); animate = false; await render();
+    document.getElementById('todoNote')?.focus();
+    return;
+  }
+  if (act === 'todo-cancel') { S.todoEdit = null; animate = false; return render(); }
+  if (act === 'todo-done') {
+    const note = document.getElementById('todoNote')?.value || '';
+    S.todoEdit = null;
+    const ok = await mutate('PUT', `/api/students/${sid}/todos/${tid}`, { done: true, note }, 'Ticked off · your mentor can see it', el);
+    if (ok && !todoOpen(S.detail).length) celebrate('All feedback done!', 'Nothing left to fix.');
+    return ok;
+  }
+  if (act === 'todo-undo') return mutate('PUT', `/api/students/${sid}/todos/${tid}`, { done: false }, 'Reopened', el);
+  if (act === 'todo-del') {
+    if (!await confirmDialog({ label: 'To-do', title: 'Remove this to-do?', body: 'The student will no longer see it.', ok: 'Remove', tone: 'primary' })) return;
+    return mutate('DELETE', `/api/students/${sid}/todos/${tid}`, null, 'To-do removed', el);
+  }
+}
+
 // ----- Examples and templates for each student step.
 // Worked examples use a made-up business (Kumar Sweets) so no student's own project is shown.
 const KIT = {
@@ -1922,11 +2000,12 @@ const allDone = (d) => `<div class="lcard center jdone">${ICON.check.replace('<s
 // ----- Design 1 · Journey: a guided path
 function jJourney(d, tab) {
   const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
-  const t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
+  const t = ['chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   let main;
   if (t === 'chat') main = `<div class="lcard">${lChat(d)}</div>`;
   else if (t === 'marks') main = lMarks(d);
-  else main = `${cur ? '' : allDone(d)}<ol class="jpath">${STAGES.map(st => {
+  else if (t === 'todo') main = lTodos(d);
+  else main = `${todoBanner(d)}${cur ? '' : allDone(d)}<ol class="jpath">${STAGES.map(st => {
       const state = stageState(st, d), key = 'st' + st.n, here = cur && st.n === cur.n, open = isOpen(key, here);
       return `<li class="jstop ${state} ${here ? 'cur' : ''}">
         <span class="jpin">${state === 'done' ? ICON.check : st.n}</span>
@@ -1947,7 +2026,7 @@ function jJourney(d, tab) {
         <p>${cur ? `Your next step: <b>${esc(cur.title)}</b> · ${esc(dueText(cur, state))}` : 'You have finished every step.'}</p>
         <p class="jproj">${esc(s.project_title || 'Your family business project')}</p>
       </div>${ring(done, 4)}</div>
-      ${jTabs(id, t, [['overview', 'My path', JI.path], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}
+      ${jTabs(id, t, [['overview', 'My path', JI.path], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}
     </div></section>
     <main class="lwrap wide jan">${main}</main></div>`;
 }
@@ -1963,7 +2042,7 @@ function timeline(d) {
 function jPortal(d, tab) {
   const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
   const w = S.config.currentWeek, W = S.config.totalWeeks;
-  const nav = [['overview', 'Dashboard', JI.home], ['work', 'My steps', JI.path], ['files', 'My files', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
+  const nav = [['overview', 'Dashboard', JI.home], ['work', 'My steps', JI.path], ['files', 'My files', ICON.file, d.files.length], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
   const t = nav.some(n => n[0] === tab) ? tab : 'overview';
   let main;
   if (t === 'work') {
@@ -1979,11 +2058,12 @@ function jPortal(d, tab) {
     main = `<h1 class="jh">My files</h1><p class="jsub2">Upload proof against each item. Each upload ticks it.</p>${STAGES.map(st => `<section class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</section>`).join('')}`;
   } else if (t === 'chat') main = `<h1 class="jh">Messages</h1><div class="lcard">${lChat(d)}</div>`;
   else if (t === 'marks') main = `<h1 class="jh">Marks</h1>${lMarks(d)}`;
+  else if (t === 'todo') main = `<h1 class="jh">Feedback</h1>${lTodos(d)}`;
   else {
     const state = cur ? stageState(cur, d) : 'done';
     const ticked = d.checklist.items.filter(i => i.done).length, items = d.checklist.items.length;
     const recent = d.comments.slice(-3).reverse();
-    main = `<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
+    main = `${todoBanner(d)}<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
       <div class="jstats">
         <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 steps done</small><i class="jbar"><i style="--w:${done / 4 * 100}%"></i></i></div>
         <div class="jstat"><span>${ICON.check}</span><b data-count="${ticked}">${ticked}</b><small>of ${items} proof items ticked</small><i class="jbar"><i style="--w:${ticked / items * 100}%"></i></i></div>
@@ -2058,10 +2138,11 @@ function boardDrawer(d) {
     <header><b>${esc(title)}</b><button type="button" class="jx" data-jclose aria-label="Close">${ICON.x}</button></header><div class="jdb">${body}</div></aside>`;
 }
 function jBoard(d, tab) {
-  const id = d.student.id, s = d.student, t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
+  const id = d.student.id, s = d.student, t = ['chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   let main;
   if (t === 'chat') main = `<div class="lcard jnarrow">${lChat(d)}</div>`;
   else if (t === 'marks') main = `<div class="jnarrow">${lMarks(d)}</div>`;
+  else if (t === 'todo') main = `<div class="jnarrow">${lTodos(d)}</div>`;
   else {
     const cards = boardCards(d);
     const col = (key, label, hint) => {
@@ -2073,13 +2154,13 @@ function jBoard(d, tab) {
         ${key === 'done' && total > 4 ? `<button type="button" class="jmore" data-act="lstep" data-key="bdone" aria-expanded="${all}">${all ? 'Show fewer' : `Show all ${total}`}</button>` : ''}</section>`;
     };
     const later = cards.filter(c => c.col === 'later');
-    main = `<div class="jboard">${col('todo', 'To do', 'Your jobs right now. Click a card to start.')}${col('wait', 'Waiting for others', 'Sent. Your mentor or family member is next.')}${col('done', 'Done', 'Finished and ticked.')}</div>
+    main = `${todoBanner(d) ? `<div class="jnarrow">${todoBanner(d)}</div>` : ''}<div class="jboard">${col('todo', 'To do', 'Your jobs right now. Click a card to start.')}${col('wait', 'Waiting for others', 'Sent. Your mentor or family member is next.')}${col('done', 'Done', 'Finished and ticked.')}</div>
       ${later.length ? `<section class="jlater"><h3>Coming later</h3>${later.map(cardHtml).join('')}</section>` : ''}`;
   }
   return `<div class="lite jn board">${jTop(d)}
     <section class="jbhead"><div class="jbhead-c"><div><span class="jkick">${esc(s.business_name)}</span><h1>${t === 'chat' ? 'Messages' : t === 'marks' ? 'Marks' : 'My task board'}</h1>
       <p>${t === 'overview' ? 'Everything you need to do, in one place. Click any card.' : esc(s.project_title || '')}</p></div>
-      ${jTabs(id, t, [['overview', 'Board', JI.board], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}</div></section>
+      ${jTabs(id, t, [['overview', 'Board', JI.board], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}</div></section>
     <main class="jboardw jan">${main}</main>${t === 'overview' ? boardDrawer(d) : ''}</div>`;
 }
 
@@ -2099,17 +2180,18 @@ function guideReply(k, d, live) {
     }
     case 'mentor': return { wide: true, html: !live ? moved : `<p>Write your message. ${esc(s.faculty.name)} and ${esc(s.owner.name)} will both see it.</p>${COMPOSE()}<a class="jlink" href="#/s/${s.id}/chat">See all messages ${ICON.arrow}</a>` };
     case 'marks': return { wide: true, html: !live ? moved : lMarks(d) };
+    case 'todo': return { wide: true, html: !live ? moved : lTodos(d) };
   }
   return { html: '' };
 }
 function jGuide(d, tab) {
   const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
-  const w = S.config.currentWeek, W = S.config.totalWeeks, t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
+  const w = S.config.currentWeek, W = S.config.totalWeeks, t = ['chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
-    ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
+    ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
     <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
-  if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : lMarks(d)}</main></div>`;
+  if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : t === 'todo' ? lTodos(d) : lMarks(d)}</main></div>`;
 
   const state = cur ? stageState(cur, d) : 'done';
   const intro = [
@@ -2120,6 +2202,7 @@ function jGuide(d, tab) {
     intro.push(`<p>Right now: <b>Step ${cur.n} · ${esc(cur.title)}</b>. ${esc(cur.what)}</p><span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>`);
     if (state === 'waiting') intro.push(`<p>You have sent this step. Now waiting for ${waitingOn(cur, d).map(esc).join(' and ')}.</p>`);
   } else intro.push('<p>All four steps are done. Well done! 🎉</p>');
+  if (todoOpen(d).length) intro.push(`<p>📝 You also have <b>${todoOpen(d).length} thing${todoOpen(d).length === 1 ? '' : 's'} to fix</b> from your feedback.</p>`);
   intro.push('<p>What would you like to do? Tap an option below.</p>');
 
   const list = [...intro.map(html => ({ html })), ...S.gLog];
@@ -2143,6 +2226,7 @@ function jGuide(d, tab) {
     if (cur.n === 1 && d.can.editBaseline) chips.push(['skills', 'Rate my starting skills']);
     chips.push(['next', 'What comes after this?']);
   }
+  if (todoOpen(d).length) chips.unshift(['todo', `Fix my feedback (${todoOpen(d).length})`]);
   chips.push(['mentor', 'Message my mentor'], ['marks', 'My marks']);
   return `<div class="lite jn guide">${head}
     <main class="jchat"><div class="jthread" aria-live="polite">${thread}</div>
@@ -2329,11 +2413,12 @@ function sTop() {
     <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 const backLink = () => S.students.length > 1 ? `<a class="jback" href="#/students">${ICON.arrow}All students</a>` : '';
-const sTabList = (d) => [['overview', 'My jobs', JI.path], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
+const sTabList = (d) => [['overview', 'My jobs', JI.path], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
 function sTabBody(t, d) {
   if (t === 'evidence') return sEvidence(d);
   if (t === 'chat') return `<div class="lcard">${lChat(d)}</div>`;
   if (t === 'marks') return sMarks(d);
+  if (t === 'todo') return lTodos(d);
   return '';
 }
 const studentHead = (d) => { const s = d.student; return `<span class="jkick">${esc(s.business_name)} · ${esc(s.roll_no)}</span><h1>${esc(s.name)}</h1><p class="jproj">${esc(s.project_title || 'No project title yet')}</p>`; };
@@ -2354,7 +2439,7 @@ function sJourneyHome() {
 }
 function sJourney(d, tab) {
   const s = d.student, id = s.id, cur = currentJob(d), keys = myJobKeys();
-  const t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  const t = ['evidence', 'chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   const main = t !== 'overview' ? sTabBody(t, d) : `<ol class="jpath">${keys.map(k => {
     const state = jobState(k, d), key = 'sj' + k, here = cur === k, open = isOpen(key, here), j = JOBS[k];
     return `<li class="jstop ${state} ${here ? 'cur' : ''}"><span class="jpin">${state === 'done' ? ICON.check : keys.indexOf(k) + 1}</span>
@@ -2375,7 +2460,7 @@ function sJourney(d, tab) {
 function sSide(d, t) {
   const w = S.config.currentWeek, W = S.config.totalWeeks;
   const nav = d
-    ? [['overview', 'Overview', JI.home], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]]
+    ? [['overview', 'Overview', JI.home], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]]
         .map(([k, l, ic, n]) => `<a href="#/s/${d.student.id}/${k}" class="${t === k ? 'on' : ''}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')
     : `<a href="#/students" class="on">${JI.home}<span>Dashboard</span></a>`;
   const others = S.students.slice(0, 12).map(s => `<a href="#/s/${s.id}/overview" class="jsub ${d && d.student.id === s.id ? 'on' : ''}">${avatar(s.name, 'student')}<span>${esc(s.name)}</span>${s.myActions.length ? '<i class="jdot"></i>' : ''}</a>`).join('');
@@ -2411,9 +2496,9 @@ function sPortalHome() {
 }
 function sPortal(d, tab) {
   const s = d.student, id = s.id, cur = currentJob(d), keys = myJobKeys();
-  const t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  const t = ['evidence', 'chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   let main;
-  if (t !== 'overview') main = `<h1 class="jh">${{ evidence: 'Evidence', chat: 'Messages', marks: 'Marks' }[t]}</h1><p class="jsub2">${esc(s.name)} · ${esc(s.business_name)}</p>${sTabBody(t, d)}`;
+  if (t !== 'overview') main = `<h1 class="jh">${{ evidence: 'Evidence', chat: 'Messages', marks: 'Marks', todo: 'Feedback' }[t]}</h1><p class="jsub2">${esc(s.name)} · ${esc(s.business_name)}</p>${sTabBody(t, d)}`;
   else {
     const state = cur ? jobState(cur, d) : 'done', done = doneCount(d);
     main = `<div class="jgreet">${studentHead(d)}</div>
@@ -2479,7 +2564,7 @@ function sBoardDrawer(d) {
     <header><b>${esc(title)}</b><button type="button" class="jx" data-jclose aria-label="Close">${ICON.x}</button></header><div class="jdb">${body}</div></aside>`;
 }
 function sBoard(d, tab) {
-  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   let main;
   if (t !== 'overview') main = `<div class="jnarrow">${sTabBody(t, d)}</div>`;
   else {
@@ -2540,7 +2625,7 @@ function sGuideHome() {
   return `<div class="lite jn guide">${sGuideHead(null)}<main class="jchat"><div class="jthread" aria-live="polite">${th.html}</div>${chipsHtml(chips, th.delay)}</main></div>`;
 }
 function sGuide(d, tab) {
-  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   if (t !== 'overview') return `<div class="lite jn guide">${sGuideHead(d, t)}<main class="lwrap wide jan">${sTabBody(t, d)}</main></div>`;
   const cur = currentJob(d), state = cur ? jobState(cur, d) : 'done', done = doneCount(d);
   const intro = [`<p>This is <b>${esc(s.name)}</b>’s project at ${esc(s.business_name)}:</p><p class="jproj2">${esc(s.project_title || 'No title yet')}</p>`,

@@ -252,6 +252,7 @@ async function summary(s, role) {
     ms: Object.fromEntries(ms.map(m => [m.key, m.status])),
     milestonesDone: ms.filter(m => m.status === 'done').length,
     milestonesTotal: ms.length,
+    todosOpen: (await db.get('SELECT COUNT(*) AS n FROM todos WHERE student_id = ? AND done_at IS NULL', s.id)).n,
     overdue: ms.filter(m => m.status === 'overdue').map(m => m.key),
     myActions: mine.map(m => m.key),
     checklistPct: cl.pct,
@@ -266,9 +267,18 @@ async function summary(s, role) {
   };
 }
 
+function todosView(studentId) {
+  return db.all(`SELECT t.id, t.source, t.text, t.at, t.done_at, t.done_note, u.name, u.role FROM todos t
+    LEFT JOIN users u ON u.id = t.by_user WHERE t.student_id = ? ORDER BY t.done_at IS NOT NULL, t.at DESC`, studentId);
+}
+const TODO_FROM = ['f_scope', 'f_audit', 'o_pilot'];
+async function addTodo(studentId, userId, source, body) {
+  await db.run('INSERT INTO todos (student_id, source, text, by_user, at) VALUES (?, ?, ?, ?, ?)', studentId, source, body, userId, now());
+}
+
 async function detail(user, s, role) {
   const vis = ratingVisibility(role, s);
-  const [scores, ms, comments, activity, competence, checklist, files] = await Promise.all([
+  const [scores, ms, comments, activity, competence, checklist, files, todos] = await Promise.all([
     rubricScores(s.id),
     milestoneView(s.id),
     db.all(`SELECT c.id, c.text, c.at, u.name, u.role FROM comments c
@@ -278,7 +288,8 @@ async function detail(user, s, role) {
             WHERE a.student_id = ? AND a.audience IN ${AUDIENCE[role]} ORDER BY a.at DESC LIMIT 12`, s.id),
     competenceView(s.id, vis),
     checklistView(s.id),
-    filesView(s.id)
+    filesView(s.id),
+    todosView(s.id)
   ]);
   const t = totals(scores);
   const released = s.grade_state === 'released';
@@ -318,7 +329,10 @@ async function detail(user, s, role) {
     files,
     comments,
     activity,
+    todos,
     can: {
+      tickTodo: role === 'student' && open,
+      addTodo: role !== 'student' && open,
       editProposal: role === 'student' && !msDone.f_scope,
       editBaseline: role === 'student' && open,
       editFacultyRatings: role === 'faculty' && open,
@@ -465,6 +479,7 @@ route('POST', '/api/students/:id/milestones/:key', async ({ req, params }) => {
     if (!t.ownerComplete) fail(400, 'Score both owner criteria before verifying');
   }
   await db.run('INSERT INTO milestone_status (student_id, key, note, by_user, at) VALUES (?, ?, ?, ?, ?)', s.id, m.key, note, user.id, now());
+  if (TODO_FROM.includes(m.key) && note && note.length > 12) await addTodo(s.id, user.id, 'ms:' + m.key, note);
   await log(s.id, user.id, `Completed: ${m.title}`);
   return detail(user, await loadStudent(s.id), role);
 });
@@ -480,6 +495,7 @@ route('POST', '/api/students/:id/request-changes', async ({ req, params }) => {
   if (!note) fail(400, 'Say what needs to change');
   await db.run("DELETE FROM milestone_status WHERE student_id = ? AND key = 's_pitch'", s.id);
   await db.run('INSERT INTO comments (student_id, user_id, text, at) VALUES (?, ?, ?, ?)', s.id, user.id, `Changes requested on the pitch: ${note}`, now());
+  await addTodo(s.id, user.id, 'changes', note);
   await log(s.id, user.id, 'Sent the pitch back for changes');
   return detail(user, await loadStudent(s.id), role);
 });
@@ -541,6 +557,50 @@ route('POST', '/api/students/:id/comments', async ({ req, params }) => {
   const t = text(b.text, 2000, 'Message');
   if (!t) fail(400, 'Write a message first');
   await db.run('INSERT INTO comments (student_id, user_id, text, at) VALUES (?, ?, ?, ?)', s.id, user.id, t, now());
+  return detail(user, await loadStudent(s.id), role);
+});
+
+// Feedback to-dos: mentor or family member adds one; the student ticks it off.
+route('POST', '/api/students/:id/todos', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  if (role === 'student') fail(403, 'Only the mentor or family member adds to-dos');
+  if (s.grade_state !== 'open') fail(409, 'The project is locked');
+  const body = text((await readJson(req)).text, 500, 'To-do');
+  if (!body) fail(400, 'Write what the student should do');
+  await addTodo(s.id, user.id, 'manual', body);
+  await log(s.id, user.id, 'Added a to-do for the student');
+  return detail(user, await loadStudent(s.id), role);
+});
+
+route('PUT', '/api/students/:id/todos/:tid', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  if (role !== 'student') fail(403, 'Only the student ticks off to-dos');
+  if (s.grade_state !== 'open') fail(409, 'The project is locked');
+  const td = await db.get('SELECT * FROM todos WHERE id = ? AND student_id = ?', Number(params.tid), s.id);
+  if (!td) fail(404, 'To-do not found');
+  const b = await readJson(req);
+  const note = text(b.note, 500, 'Note');
+  if (b.done) {
+    await db.run('UPDATE todos SET done_at = ?, done_note = ? WHERE id = ?', now(), note, td.id);
+    const short = td.text.length > 80 ? td.text.slice(0, 77) + '…' : td.text;
+    await db.run('INSERT INTO comments (student_id, user_id, text, at) VALUES (?, ?, ?, ?)', s.id, user.id, `✓ Done: “${short}”${note ? ` — ${note}` : ''}`, now());
+    await log(s.id, user.id, 'Ticked off a to-do');
+  } else {
+    await db.run('UPDATE todos SET done_at = NULL, done_note = NULL WHERE id = ?', td.id);
+    await log(s.id, user.id, 'Reopened a to-do');
+  }
+  return detail(user, await loadStudent(s.id), role);
+});
+
+route('DELETE', '/api/students/:id/todos/:tid', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  const td = await db.get('SELECT * FROM todos WHERE id = ? AND student_id = ?', Number(params.tid), s.id);
+  if (!td) fail(404, 'To-do not found');
+  if (role === 'student' || (role === 'owner' && td.by_user !== user.id)) fail(403, 'You can only remove to-dos you added');
+  await db.run('DELETE FROM todos WHERE id = ?', td.id);
   return detail(user, await loadStudent(s.id), role);
 });
 
