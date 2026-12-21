@@ -252,6 +252,7 @@ async function summary(s, role) {
     ms: Object.fromEntries(ms.map(m => [m.key, m.status])),
     milestonesDone: ms.filter(m => m.status === 'done').length,
     milestonesTotal: ms.length,
+    nudgedAt: (await db.get('SELECT MAX(at) AS at FROM nudges WHERE student_id = ?', s.id)).at,
     todosOpen: (await db.get('SELECT COUNT(*) AS n FROM todos WHERE student_id = ? AND done_at IS NULL', s.id)).n,
     overdue: ms.filter(m => m.status === 'overdue').map(m => m.key),
     myActions: mine.map(m => m.key),
@@ -278,7 +279,7 @@ async function addTodo(studentId, userId, source, body) {
 
 async function detail(user, s, role) {
   const vis = ratingVisibility(role, s);
-  const [scores, ms, comments, activity, competence, checklist, files, todos] = await Promise.all([
+  const [scores, ms, comments, activity, competence, checklist, files, todos, nudges] = await Promise.all([
     rubricScores(s.id),
     milestoneView(s.id),
     db.all(`SELECT c.id, c.text, c.at, u.name, u.role FROM comments c
@@ -289,7 +290,9 @@ async function detail(user, s, role) {
     competenceView(s.id, vis),
     checklistView(s.id),
     filesView(s.id),
-    todosView(s.id)
+    todosView(s.id),
+    db.all(`SELECT n.id, n.text, n.at, n.seen_at, u.name, u.role FROM nudges n JOIN users u ON u.id = n.from_user
+      WHERE n.student_id = ? ORDER BY n.at DESC LIMIT 10`, s.id)
   ]);
   const t = totals(scores);
   const released = s.grade_state === 'released';
@@ -330,7 +333,9 @@ async function detail(user, s, role) {
     comments,
     activity,
     todos,
+    nudges,
     can: {
+      nudge: role !== 'student' && open,
       tickTodo: role === 'student' && open,
       addTodo: role !== 'student' && open,
       editProposal: role === 'student' && !msDone.f_scope,
@@ -601,6 +606,30 @@ route('DELETE', '/api/students/:id/todos/:tid', async ({ req, params }) => {
   if (!td) fail(404, 'To-do not found');
   if (role === 'student' || (role === 'owner' && td.by_user !== user.id)) fail(403, 'You can only remove to-dos you added');
   await db.run('DELETE FROM todos WHERE id = ?', td.id);
+  return detail(user, await loadStudent(s.id), role);
+});
+
+// Reminders: a mentor or family member nudges the student; the student marks it seen.
+route('POST', '/api/students/:id/nudge', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  if (role === 'student') fail(403, 'Only the mentor or family member sends reminders');
+  if (s.grade_state !== 'open') fail(409, 'The project is locked');
+  const body = text((await readJson(req)).text, 400, 'Reminder');
+  if (!body) fail(400, 'Write the reminder first');
+  const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  if (await db.get('SELECT id FROM nudges WHERE student_id = ? AND from_user = ? AND at > ?', s.id, user.id, since))
+    fail(429, `You already reminded ${s.name.split(' ')[0]} in the last 12 hours`);
+  await db.run('INSERT INTO nudges (student_id, from_user, text, at) VALUES (?, ?, ?, ?)', s.id, user.id, body, now());
+  await log(s.id, user.id, 'Sent a reminder');
+  return detail(user, await loadStudent(s.id), role);
+});
+
+route('PUT', '/api/students/:id/nudges/:nid/seen', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  if (role !== 'student') fail(403, 'Only the student marks reminders as seen');
+  await db.run('UPDATE nudges SET seen_at = ? WHERE id = ? AND student_id = ? AND seen_at IS NULL', now(), Number(params.nid), s.id);
   return detail(user, await loadStudent(s.id), role);
 });
 

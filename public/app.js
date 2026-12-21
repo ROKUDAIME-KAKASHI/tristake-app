@@ -526,7 +526,7 @@ function renderShell(body, r) {
       </div>
       <div class="who">
         <div class="row">${avatar(me.name, me.role)}<div><strong>${esc(me.name)}</strong><span>${esc(ROLE[me.role])}</span></div></div>
-        <button class="btn sm" data-act="acct" aria-haspopup="menu">Account</button>
+        ${BELL('btn sm cbell')}<button class="btn sm" data-act="acct" aria-haspopup="menu">Account</button>
       </div>
     </aside>
     <div class="main">
@@ -959,7 +959,7 @@ function tabOverview(d) {
       </section>
     </div>
     <div class="col">
-      ${(d.todos || []).length || d.can.addTodo ? lTodos(d) : ''}
+      ${nudgeBanner(d)}${(d.todos || []).length || d.can.addTodo ? lTodos(d) : ''}
       ${proposalCard(d)}
       <section class="panel${anim(4)}">
         <div class="phead"><div><span class="label">Audit trail</span><h3>Recent activity</h3></div></div>
@@ -1361,6 +1361,9 @@ app.addEventListener('click', async (e) => {
     return;
   }
   if (act.startsWith('todo-')) return todoAct(act, el);
+  if (act === 'bell') return openBell(el);
+  if (act === 'remind') return remindDialog(Number(el.dataset.id));
+  if (act === 'nudge-seen') return mutate('PUT', `/api/students/${S.detail.student.id}/nudges/${el.dataset.id}/seen`, null, 'Reminder cleared', el);
   if (act === 'tpl-use' || act === 'tpl-get' || act === 'tpl-copy') return useTemplate(act, el.dataset.tpl);
   if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
@@ -1727,12 +1730,181 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
+// ----- Reminders: a bell in every design, nudges from mentor / family, and deadlines for the phone calendar.
+JI.bell = I('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>');
+JI.calp = I('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v5M9.5 16.5h5"/>');
+const STU_KEYS = ['s_pitch', 's_mid', 's_defence'];
+const isStaff = () => S.me && S.me.role !== 'student';
+const unseenNudges = (d) => (d?.nudges || []).filter(n => !n.seen_at);
+
+function reminderItems() {
+  const out = [], w = S.config.currentWeek;
+  if (!S.me) return out;
+  if (!isStaff()) {
+    const d = S.detail;
+    if (!d) return out;
+    const id = d.student.id;
+    unseenNudges(d).forEach(n => out.push({ tone: 'nudge', icon: JI.bell, title: `Reminder from ${n.name}`, sub: n.text, when: ago(n.at), seen: n.id }));
+    const cur = currentStage(d);
+    if (cur) {
+      const st = stageState(cur, d);
+      if (st === 'overdue') out.push({ tone: 'bad', icon: JI.path, title: `Step ${cur.n} is overdue`, sub: `${cur.title} was due in week ${cur.week}. Send it as soon as you can.`, href: `#/s/${id}/overview` });
+      else if (st === 'now') out.push({ tone: cur.week - w <= 1 ? 'now' : 'info', icon: JI.path, title: `Step ${cur.n} · ${cur.title}`, sub: dueText(cur, st), href: `#/s/${id}/overview` });
+      else if (st === 'waiting') out.push({ tone: 'info', icon: JI.path, title: `Step ${cur.n} is with others`, sub: `Waiting for ${waitingOn(cur, d).join(' and ')}.`, href: `#/s/${id}/overview` });
+    }
+    const todo = todoOpen(d).length;
+    if (todo) out.push({ tone: 'now', icon: JI.todo, title: `${todo} thing${todo === 1 ? '' : 's'} to fix`, sub: 'From your feedback. Tick each one off when done.', href: `#/s/${id}/todo` });
+    const next = STAGES.find(s => s !== cur && stageState(s, d) === 'later');
+    if (next) out.push({ tone: 'info', icon: JI.cal, title: `Coming up: Step ${next.n}`, sub: `${next.title} · week ${next.week}`, href: `#/s/${id}/overview` });
+    return out;
+  }
+  for (const s of S.students) {
+    for (const k of s.myActions) {
+      const over = s.overdue.includes(k), m = milestone(k);
+      out.push({ tone: over ? 'bad' : 'now', icon: JI.path, title: (JOBS[k] && JOBS[k].title) || m.title, sub: `${s.name} · ${over ? `overdue, was due week ${m.week}` : m.week <= w ? 'due this week' : `due week ${m.week}`}`, href: `#/s/${s.id}/overview` });
+    }
+  }
+  for (const s of S.students) {
+    const late = s.overdue.filter(k => STU_KEYS.includes(k));
+    if (!late.length || s.grade_state !== 'open') continue;
+    const st = STAGES.find(x => x.action === late[0]);
+    out.push({ tone: 'behind', icon: JI.bell, title: `${s.name} is behind`, sub: `Step ${st.n} · ${st.title} was due week ${st.week}.`, href: `#/s/${s.id}/overview`, remind: s.id, nudgedAt: s.nudgedAt });
+  }
+  return out;
+}
+const bellCount = () => reminderItems().filter(r => r.tone !== 'info').length;
+const BELL = (cls = 'jbell') => {
+  const n = bellCount();
+  return `<button type="button" class="${cls}" data-act="bell" aria-haspopup="dialog" title="Reminders" aria-label="Reminders${n ? `, ${n} need attention` : ''}">${JI.bell}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}</button>`;
+};
+
+function openBell(btn) {
+  const items = reminderItems();
+  const vw = innerWidth, w = Math.min(380, vw - 16), r = btn.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.right - w, vw - w - 8));
+  const below = r.top < innerHeight / 2;
+  const pos = below ? `top:${r.bottom + 8}px` : `bottom:${innerHeight - r.top + 8}px`;
+  const recent = (at) => at && Date.now() - new Date(at).getTime() < 12 * 3600 * 1000;
+  const row = (it) => {
+    const inner = `<i class="rm-ic">${it.icon}</i><span class="rm-t"><b>${esc(it.title)}</b><small>${esc(it.sub)}</small>${it.when ? `<em>${esc(it.when)}</em>` : ''}</span>`;
+    const tail = it.seen ? `<button type="button" class="lb sm" data-rm="seen" data-id="${it.seen}">Got it</button>`
+      : it.remind ? (recent(it.nudgedAt) ? `<span class="rm-sent">${ICON.check}Reminded</span>` : `<button type="button" class="lb sm primary" data-rm="remind" data-id="${it.remind}">Remind</button>`) : '';
+    return `<li class="rm ${it.tone}">${it.href && !it.seen ? `<a href="${it.href}" data-rm="go">${inner}</a>` : `<div>${inner}</div>`}${tail}</li>`;
+  };
+  overlay.innerHTML = `<div class="acct-scrim" data-close="1"></div>
+    <div class="bell-pop lite" role="dialog" aria-label="Reminders" style="left:${left}px;width:${w}px;${pos}">
+      <header><b>Reminders</b><small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></header>
+      ${items.length ? `<ul>${items.map(row).join('')}</ul>` : `<div class="rm-empty">${ICON.check}<span><b>You are all caught up</b><small>Nothing needs you right now.</small></span></div>`}
+      <footer><button type="button" class="lb sm" data-rm="ics">${JI.calp}Add deadlines to my calendar</button></footer>
+    </div>`;
+  const close = () => { overlay.innerHTML = ''; document.removeEventListener('keydown', key); btn.focus?.(); };
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  (overlay.querySelector('[data-rm]') || overlay.querySelector('.bell-pop')).focus?.();
+  overlay.onclick = async (e) => {
+    if (e.target.dataset.close) return close();
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    const a = b.dataset.rm;
+    if (a === 'go') return close();
+    if (a === 'ics') { downloadIcs(); return; }
+    if (a === 'seen') { close(); return mutate('PUT', `/api/students/${S.detail.student.id}/nudges/${b.dataset.id}/seen`, null, 'Reminder cleared'); }
+    if (a === 'remind') { close(); return remindDialog(Number(b.dataset.id)); }
+  };
+}
+
+function remindDraft(s, d) {
+  const first = s.name.split(' ')[0];
+  const late = (s.overdue || []).find(k => STU_KEYS.includes(k));
+  const st = late ? STAGES.find(x => x.action === late) : d && currentStage(d);
+  const sign = firstNameOf(S.me.name);
+  if (late) return `Hi ${first}, a quick reminder: Step ${st.n} · ${st.title} was due in week ${st.week}. Please send it this week, or message me if you are stuck. ${sign}`;
+  if (st) return `Hi ${first}, a quick reminder to keep going with Step ${st.n} · ${st.title} (due week ${st.week}). Message me if you need help. ${sign}`;
+  return `Hi ${first}, a quick reminder to check your project page this week. ${sign}`;
+}
+function remindDialog(id) {
+  const s = S.students.find(x => x.id === id) || (S.detail && S.detail.student.id === id ? S.detail.student : null);
+  if (!s) return;
+  const first = s.name.split(' ')[0];
+  overlay.innerHTML = `<div class="scrim" data-close="1"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rmT">
+    <div class="dh"><span class="label">Reminder</span><h3 id="rmT">Remind ${esc(first)}</h3></div>
+    <div class="db"><p style="margin:8px 0 10px">${esc(first)} will see this at the top of their project page until they tap "Got it".</p>
+      <label class="sr" for="rmText">Reminder text</label><textarea id="rmText" class="rm-text" rows="4" maxlength="400">${esc(remindDraft(s, S.detail && S.detail.student.id === id ? S.detail : null))}</textarea></div>
+    <div class="df"><button class="btn" data-r="0">Cancel</button><button class="btn primary" data-r="1">${JI.bell}Send reminder</button></div>
+  </div></div>`;
+  const ta = overlay.querySelector('#rmText');
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const done = () => { overlay.innerHTML = ''; document.removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') done(); };
+  document.addEventListener('keydown', key);
+  overlay.onclick = async (e) => {
+    const b = e.target.closest('[data-r]');
+    if (!b) { if (e.target.dataset.close) done(); return; }
+    if (b.dataset.r === '0') return done();
+    if (!ta.value.trim()) return ta.focus();
+    b.classList.add('busy'); b.disabled = true;
+    try {
+      const res = await api('POST', `/api/students/${id}/nudge`, { text: ta.value });
+      done();
+      if (S.detail && S.detail.student.id === id) S.detail = res;
+      await loadStudents(); animate = false; await render();
+      toast(`Reminder sent to ${first}`);
+    } catch (err) { b.classList.remove('busy'); b.disabled = false; toast(err.message, 'err'); }
+  };
+}
+
+function nudgeBanner(d) {
+  if (!d || isStaff()) return '';
+  const n = unseenNudges(d)[0];
+  if (!n) return '';
+  return `<div class="nudge-ban" role="status"><i>${JI.bell}</i><span><small>Reminder from ${esc(n.name)} · ${esc(ago(n.at))}</small><b>${esc(n.text)}</b></span>
+    <button type="button" class="lb sm" data-act="nudge-seen" data-id="${n.id}">Got it</button></div>`;
+}
+function remindBtn(d) {
+  return d && d.can.nudge ? `<button type="button" class="lb sm" data-act="remind" data-id="${d.student.id}">${JI.bell}Remind ${esc(d.student.name.split(' ')[0])}</button>` : '';
+}
+
+// Deadlines as an .ics file: phones and Outlook then alert two days before and on the day.
+function termMonday() {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  t.setDate(t.getDate() - ((t.getDay() + 6) % 7) - (S.config.currentWeek - 1) * 7);
+  return t;
+}
+function downloadIcs() {
+  const mon = termMonday(), pad = (n) => String(n).padStart(2, '0');
+  const ymd = (dt) => `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const esc2 = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+  const role = S.me.role;
+  let evs = S.config.milestones.filter(m => m.role === role);
+  if (role === 'student' && S.detail) evs = evs.filter(m => msOf(S.detail, m.key).status !== 'done');
+  if (role === 'student' && S.detail && msOf(S.detail, 'o_pilot').status !== 'done') evs.push({ key: 'trial', week: 10, title: 'Finish your trial (Step 3)', desc: 'Your family member watches the trial and records what they saw.' });
+  const who = role === 'student' ? '' : ` (${S.students.length === 1 ? S.students[0].name : S.students.length + ' students'})`;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JAIN//Family Business Project//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Family Business Project'];
+  evs.sort((a, b) => a.week - b.week).forEach(m => {
+    const day = new Date(mon); day.setDate(mon.getDate() + (m.week - 1) * 7 + 4);
+    const nxt = new Date(day); nxt.setDate(day.getDate() + 1);
+    lines.push('BEGIN:VEVENT', `UID:fbp-${S.me.id}-${m.key}@jain`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(nxt)}`,
+      `SUMMARY:${esc2('Due: ' + m.title + who)}`, `DESCRIPTION:${esc2((m.desc || '') + '\nWeek ' + m.week + ' of the family business project. Date worked out from the current week, so check the project page if the plan changes.')}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc2(m.title + ' is due in 2 days')}`, 'TRIGGER:-P2D', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc2(m.title + ' is due today')}`, 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  a.download = 'family-business-project-deadlines.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(evs.length ? `${evs.length} deadline${evs.length === 1 ? '' : 's'} saved. Open the file to add them to your calendar.` : 'No deadlines left to add', evs.length ? 'ok' : 'info');
+}
+
 // ----- Welcome tour: a short spotlight walk-through, once per person (replay from the account menu).
 const TOUR_KEY = () => 'tourSeen:' + S.me.id;
 const tourStops = () => {
   const me = S.me, first = firstNameOf(me.name), role = me.role;
   const NAV = ['.jtabs', '.jside nav', '.side nav'];
   const FEED = ['.ltodo-ban', 'a[href$="/todo"]', '.ltodos'];
+  const BELLS = { sel: ['[data-act="bell"]'], title: 'Reminders', body: role === 'student' ? 'The bell shows what is due soon and reminders from your mentor. You can also add every deadline to your phone calendar from here.' : 'The bell lists what is waiting on you and who is behind. Send a reminder in one tap, or add your deadlines to your calendar.' };
   const ACCT = { sel: ['[data-act="acct"]'], title: 'Your account', body: 'Switch account or sign out here. You can also replay this tour from this menu any time.' };
   if (role === 'student') {
     const name = S.students[0]?.business_name;
@@ -1741,7 +1913,7 @@ const tourStops = () => {
       { sel: ['.jstop.cur .jsh', '.jcolb.todo', 'section.next', '.jgreet', '.jchips'], title: 'Your next job is always here', body: 'Open it to see what to do, a worked example, ready-made templates, and what to submit.' },
       { sel: FEED, title: 'Feedback to fix', body: 'When your mentor or family member asks for a change, it appears as a to-do. Tick it off when it is done, and they will see it.' },
       { sel: NAV, title: 'Everything else', body: '<b>Messages</b> to talk to your mentor and family member. <b>Marks</b> appear once your mentor releases them.' },
-      ACCT,
+      BELLS, ACCT,
       { title: 'You are ready', body: 'Do one step at a time. Your work saves as you go, and nothing is final until you send it.', end: 'Start my next step' }
     ];
   }
@@ -1750,7 +1922,7 @@ const tourStops = () => {
     { sel: ['.jtasks', '.jcolb.todo', '.kpis'], title: 'What needs you', body: 'Approvals, reviews and marking waiting on you, with anything overdue first.' },
     { sel: ['.jstus', '.jtbl', 'table', '.jchips'], title: 'Your students', body: 'Everyone, and how far along they are. Click a name to open their project.' },
     { title: 'Inside a project', body: 'Use the <b>Feedback</b> tab to give a student to-dos. Your approval and review notes are added there automatically, and you see when each one is done.' },
-    ACCT,
+    BELLS, ACCT,
     { title: 'That is it', body: 'Students cannot see marks until you release them.', end: 'Got it' }
   ];
   const stu = S.students.map(s => firstNameOf(s.name)).join(' and ');
@@ -1758,7 +1930,7 @@ const tourStops = () => {
     { title: `Welcome, ${first}`, body: `You are helping <b>${esc(stu || 'your student')}</b> with a project in your family business. Your part is short: about three check-ins over the term.` },
     { sel: ['.jstop.cur', '.jcolb.todo', '.jtasks', 'aside.jcol', 'section.next', '.jpath', '.jchips'], title: 'Your jobs', body: 'Agree what information the student may use, watch the trial, and give your marks at the end. Each one is a short form.' },
     { sel: FEED, title: 'Ask for changes', body: `Add a to-do for ${esc(stu || 'the student')} in <b>Feedback</b>. You will see when it is done.` },
-    ACCT,
+    BELLS, ACCT,
     { title: 'Thank you', body: 'Your view of the business makes this project real.', end: 'Got it' }
   ];
 };
@@ -1868,7 +2040,7 @@ function lTodos(d) {
   const head = stu
     ? (open.length ? `<h3>${open.length} thing${open.length === 1 ? '' : 's'} to fix</h3><p class="lsub">Feedback from your mentor and family member. Tick each one off when it is done.</p>`
       : `<h3>Nothing to fix right now</h3><p class="lsub">When your mentor or family member asks for a change, it appears here as a to-do.</p>`)
-    : `<h3>Feedback for ${esc(first)}</h3><p class="lsub">${open.length ? `${open.length} still open` : 'Nothing open'}${done.length ? ` · ${done.length} done` : ''}. Your approval and review notes are added here automatically.</p>`;
+    : `<h3>Feedback for ${esc(first)}</h3><p class="lsub">${open.length ? `${open.length} still open` : 'Nothing open'}${done.length ? ` · ${done.length} done` : ''}. Your approval and review notes are added here automatically.</p>${remindBtn(d) ? `<div class="lbtns ltodo-rm">${remindBtn(d)}</div>` : ''}`;
   return `<section class="lcard ltodos">${head}
     ${open.length ? `<ul class="ltodo-l">${open.map(item).join('')}</ul>` : (stu ? `<div class="ltodo-empty">${ICON.check}<span>All clear. Well done.</span></div>` : '')}
     ${d.can.addTodo ? `<form id="todoForm" class="ltodo-add"><label class="sr" for="todoText">New to-do for ${esc(first)}</label>
@@ -1877,7 +2049,8 @@ function lTodos(d) {
     ${done.length ? `<details class="ltodo-donel" ${open.length ? '' : 'open'}><summary>Done (${done.length})</summary><ul class="ltodo-l">${done.map(item).join('')}</ul></details>` : ''}
   </section>`;
 }
-function todoBanner(d) {
+function todoBanner(d) { return nudgeBanner(d) + todoBanner0(d); }
+function todoBanner0(d) {
   const open = todoOpen(d);
   if (S.me.role !== 'student' || !open.length) return '';
   const who = [...new Set(open.map(t => t.name).filter(Boolean))].join(' and ');
@@ -2097,7 +2270,7 @@ function ring(done, total, size = 88, label = 'steps') {
 function jTop(d) {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
 }
 function jTabs(id, tab, list, cls = '') {
   return `<nav class="jtabs ${cls}">${list.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${tab === k ? 'on' : ''}">${ic || ''}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>`;
@@ -2205,7 +2378,7 @@ function jPortal(d, tab) {
   return `<div class="lite jn portal">
     <aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
       <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
-      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
+      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span>${BELL('jx jbell-s')}<button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
     </aside>
     <main class="jmain jan">${main}</main></div>`;
 }
@@ -2306,7 +2479,7 @@ function jGuide(d, tab) {
   const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
-    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
   if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : t === 'todo' ? lTodos(d) : lMarks(d)}</main></div>`;
 
   const state = cur ? stageState(cur, d) : 'done';
@@ -2318,6 +2491,7 @@ function jGuide(d, tab) {
     intro.push(`<p>Right now: <b>Step ${cur.n} · ${esc(cur.title)}</b>. ${esc(cur.what)}</p><span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>`);
     if (state === 'waiting') intro.push(`<p>You have sent this step. Now waiting for ${waitingOn(cur, d).map(esc).join(' and ')}.</p>`);
   } else intro.push('<p>All four steps are done. Well done! 🎉</p>');
+  unseenNudges(d).slice(0, 1).forEach(n => intro.push(`<p>🔔 <b>Reminder from ${esc(n.name)}:</b> ${esc(n.text)}</p><button type="button" class="lb sm" data-act="nudge-seen" data-id="${n.id}">Got it</button>`));
   if (todoOpen(d).length) intro.push(`<p>📝 You also have <b>${todoOpen(d).length} thing${todoOpen(d).length === 1 ? '' : 's'} to fix</b> from your feedback.</p>`);
   intro.push('<p>What would you like to do? Tap an option below.</p>');
 
@@ -2526,7 +2700,7 @@ const roleWord = () => S.me.role === 'faculty' ? 'Faculty mentor' : 'Family memb
 function sTop() {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 const backLink = () => S.students.length > 1 ? `<a class="jback" href="#/students">${ICON.arrow}All students</a>` : '';
 const sTabList = (d) => [['overview', 'My jobs', JI.path], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
@@ -2583,7 +2757,7 @@ function sSide(d, t) {
   return `<aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
     <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
     ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
-    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
+    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span>${BELL('jx jbell-s')}<button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
 }
 function sPortalHome() {
   const all = S.students, tasks = sTasks(), fac = S.me.role === 'faculty';
@@ -2703,7 +2877,7 @@ function sGuideHead(d, t) {
   return `<header class="jgh">${JLOGO}<span class="jdiv"></span>
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${d ? jTabs(d.student.id, t, [['overview', 'Guide', JI.spark], ...sTabList(d).slice(1)], 'light') : ''}
-    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 function chatThread(intro, reply) {
   const list = [...intro.map(html => ({ html })), ...S.gLog], lastAt = {};

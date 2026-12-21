@@ -121,6 +121,16 @@ CREATE TABLE IF NOT EXISTS todos (
   done_note TEXT
 );
 
+-- Reminders a mentor or family member sends; shown to the student until seen.
+CREATE TABLE IF NOT EXISTS nudges (
+  id INTEGER PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  from_user INTEGER NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  at TEXT NOT NULL,
+  seen_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -128,7 +138,7 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 // Children first, so foreign keys never block the drop.
-const TABLES = ['todos', 'sessions', 'activity', 'comments', 'milestone_status', 'files', 'checklist_status',
+const TABLES = ['nudges', 'todos', 'sessions', 'activity', 'comments', 'milestone_status', 'files', 'checklist_status',
   'rubric_scores', 'competence', 'students', 'users', 'settings'];
 
 function daysAgo(n, hour = 11) {
