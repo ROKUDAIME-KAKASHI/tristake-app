@@ -900,6 +900,7 @@ function tabOverview(d) {
           <span class="label"><span class="pulse-dot"></span>${m.status === 'overdue' ? 'Overdue · ' : ''}Your next action · Week ${def.week}</span>
           <h2>${esc(def.title)}</h2>
           <p>${esc(def.desc)}</p>
+          ${role === 'student' && STAGES.find(st => st.action === m.key) ? lKit(STAGES.find(st => st.action === m.key)) : ''}
           ${actionForm(m, d)}
         </section>`;
       }).join('')
@@ -908,6 +909,7 @@ function tabOverview(d) {
         <h2>${nextMine ? `Next: ${esc(milestone(nextMine.key).title)}` : 'All your touchpoints are complete'}</h2>
         <p>${nextMine ? `Week ${milestone(nextMine.key).week}. It opens once the earlier steps are done.` : 'Nothing is waiting on you for this project.'}</p>
         <div class="actions">${clearActions(d, nextMine)}</div>
+        ${role === 'student' && currentStage(d) ? lKit(currentStage(d)) : ''}
       </section>`;
 
   const tpWeeks = new Set(S.config.milestones.map(m => m.week));

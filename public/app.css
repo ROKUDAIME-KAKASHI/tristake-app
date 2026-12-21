@@ -1650,3 +1650,10 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
   .lkit-b { width: 100%; justify-content: stretch; }
   .lkit-b .lb { flex: 1; }
 }
+/* Examples panel inside Classic's navy "next action" card */
+.next .lkit { color: var(--ink); margin: 2px 0; text-align: left; }
+.next .lkit .lkit-l small, .next .lkit .lkit-ex dt { color: var(--muted); }
+.next .lkit .lb { color: var(--ink); background: #fff; border: 1px solid var(--rule-2); }
+.next .lkit .lb:hover { border-color: #1565c0; color: #1565c0; }
+.next .lkit p.lkit-lead { color: var(--ink); }
+.next .lkit p.lkit-why { color: #0f6b3a; }
