@@ -102,6 +102,9 @@ remembered in the browser. Faculty and business owners always see the classic sc
 
 All four use the same data, uploads and rules.
 
+Designs 2–4 also have three premium colour themes, picked with the round dots on the switch:
+**Ivory & Navy** (default), **Emerald & Brass** and **Plum & Rose gold**.
+
 ## Handy features
 
 - **Ctrl+K** (or `/`) opens quick search: jump to any student, section or action.

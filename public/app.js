@@ -222,6 +222,7 @@ async function render() {
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
   document.body.classList.toggle('lite-on', useLite());
+  Object.keys(THEMES).forEach(t => document.body.classList.toggle('th-' + t, S.theme === t));
   renderDesignSwitch();
   const run = animate;
   animate = false;
@@ -1400,6 +1401,12 @@ const DESIGNS = {
 };
 S.design = DESIGNS[localStorage.getItem('design')] ? localStorage.getItem('design') : '1';
 const useLite = () => S.me?.role === 'student' && S.design !== '1';
+const THEMES = {
+  navy: { name: 'Ivory & Navy', a: '#1f3a5f', g: '#b8935a' },
+  emerald: { name: 'Emerald & Brass', a: '#0f5a46', g: '#b08a3e' },
+  plum: { name: 'Plum & Rose gold', a: '#4a2a5e', g: '#c08a6c' }
+};
+S.theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'navy';
 
 // The student's semester in four steps, in plain words.
 const STAGES = [
@@ -1700,9 +1707,14 @@ function renderDesignSwitch() {
   let el = document.getElementById('designSwitch');
   if (!el) { el = document.createElement('div'); el.id = 'designSwitch'; document.body.appendChild(el); }
   el.className = `dswitch ${useLite() && S.design === '4' ? 'up' : ''}`;
-  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>`;
+  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>${S.design !== '1' ? `<span class="sep"></span>${Object.entries(THEMES).map(([k, t]) => `<button type="button" data-theme="${k}" class="th ${S.theme === k ? 'on' : ''}" style="--a:${t.a};--g:${t.g}" title="Theme: ${esc(t.name)}" aria-label="Theme: ${esc(t.name)}" aria-pressed="${S.theme === k}"></button>`).join('')}` : ''}`;
 }
 document.addEventListener('click', (e) => {
+  const t = e.target.closest('#designSwitch [data-theme]');
+  if (t) {
+    S.theme = t.dataset.theme; localStorage.setItem('theme', S.theme);
+    toast(`Theme · ${THEMES[S.theme].name}`, 'info', 1600); after(); return;
+  }
   const b = e.target.closest('#designSwitch [data-design]');
   if (!b) return;
   const k = b.dataset.design;
