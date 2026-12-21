@@ -1611,3 +1611,42 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
   .rv { opacity: 1; transform: none; }
   .burst { display: none; } .cheer, .cheer.still { animation: none; transition: opacity .2s; translate: -50% 0 !important; }
 }
+
+/* ===================================================================
+   Examples and templates (student steps)
+   =================================================================== */
+.lkit { margin: 12px 0 4px; border: 1.5px solid #ffd7b0; background: linear-gradient(180deg, #fff8f0, #fff); border-radius: 14px; padding: 0 16px; }
+.lkit > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 12px 0; font-weight: 600; color: #b45309; }
+.lkit > summary::-webkit-details-marker { display: none; }
+.lkit > summary svg { width: 18px; height: 18px; color: #f47a10; }
+.lkit > summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+.lkit[open] > summary::after { transform: rotate(-135deg); }
+.lkit[open] > summary { border-bottom: 1px dashed #ffd7b0; margin-bottom: 12px; }
+.lkit-lead { margin: 0 0 12px; font-size: 15px; color: var(--jink, #12203d); }
+.lkit-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #f47a10; margin-bottom: 6px; }
+.lkit-ex { background: #fff; border: 1px solid var(--jline, #dbe3f0); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.lkit-ex > b { display: block; font-family: 'Poppins', var(--sans); color: var(--jn, #0a2457); font-size: 15px; margin-bottom: 8px; }
+.lkit-ex dl { margin: 0; display: grid; grid-template-columns: minmax(110px, 150px) 1fr; gap: 8px 14px; font-size: 14px; }
+.lkit-ex dt { color: var(--jmute, #5a6680); font-weight: 600; }
+.lkit-ex dd { margin: 0; color: var(--jink, #12203d); }
+.lkit-why { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; background: #e9f7ef; border-radius: 10px; color: #0f6b3a; font-size: 13.5px; }
+.lkit-why svg { width: 16px; height: 16px; margin-top: 2px; }
+.lkit-tpls { padding-bottom: 14px; }
+.lkit-tpl { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--jline, #dbe3f0); border-radius: 12px; margin-top: 8px; }
+.lkit-ic { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--jsoft, #e7effb); color: var(--jb, #0d3b85); font-size: 17px; font-weight: 700; }
+.lkit-l { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+.lkit-l b { font-size: 14.5px; }
+.lkit-l small { font-size: 12.5px; }
+.lkit-b { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.lb.sm { min-height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+.lb.sm svg { width: 16px; height: 16px; }
+@keyframes lFlash { 0% { box-shadow: 0 0 0 0 rgba(244, 122, 16, .6); border-color: #f47a10; } 100% { box-shadow: 0 0 0 12px rgba(244, 122, 16, 0); } }
+.lflash { animation: lFlash 1.1s ease-out; }
+@media (max-width: 560px) {
+  .lkit { padding: 0 12px; }
+  .lkit-ex dl { grid-template-columns: 1fr; gap: 2px; }
+  .lkit-ex dd { margin-bottom: 8px; }
+  .lkit-tpl { flex-wrap: wrap; }
+  .lkit-b { width: 100%; justify-content: stretch; }
+  .lkit-b .lb { flex: 1; }
+}

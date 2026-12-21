@@ -255,6 +255,7 @@ function after() {
   moveInk();
   document.querySelectorAll('.slider input[type=range], input.lslide').forEach(fillSlider);
   if (run) reveal();
+  if (S.kitOpen) { S.kitOpen = null; setTimeout(() => document.querySelector('.lkit[open]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
 }
 
 // Cards below the fold rise in as they scroll into view.
@@ -1330,6 +1331,7 @@ document.addEventListener('click', (e) => {
   if (S.bellOpen && !e.target.closest('.rel')) { S.bellOpen = false; animate = false; render(); }
 });
 
+app.addEventListener('click', (e) => { if (e.target.closest('[data-kit]') && S.detail) S.kitOpen = currentStage(S.detail)?.n || null; }, true);
 app.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.tagName === 'SELECT') return;
@@ -1350,6 +1352,7 @@ app.addEventListener('click', async (e) => {
     document.querySelectorAll('.sidecol').forEach(b => { const l = S.sideMin ? 'Expand menu' : 'Collapse menu'; b.setAttribute('aria-pressed', S.sideMin); b.setAttribute('aria-label', l); b.title = l; });
     return;
   }
+  if (act === 'tpl-use' || act === 'tpl-get' || act === 'tpl-copy') return useTemplate(act, el.dataset.tpl);
   if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
   if (act === 'bell') { e.stopPropagation(); S.bellOpen = !S.bellOpen; animate = false; return render(); }
@@ -1707,9 +1710,142 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
+// ----- Examples and templates for each student step.
+// Worked examples use a made-up business (Kumar Sweets) so no student's own project is shown.
+const KIT = {
+  1: {
+    lead: 'A good project idea is small, real and has one number in it.',
+    example: {
+      title: 'Kumar Sweets, Mysuru · Subject: Marketing',
+      parts: [
+        ['Project title', 'Pre-orders on WhatsApp for festival sweet boxes'],
+        ['The problem', 'During Diwali week about 40% of walk-in customers leave without buying because the queue is over 25 minutes. Last year we also threw away about 18 kg of unsold sweets each day.'],
+        ['Why it matters', 'Lost sales on the busiest days of the year, and waste that cuts the margin.'],
+        ['Subject area', 'Marketing (with some Operations)'],
+        ['Access needed', 'Level 2: daily sales book for the last two festivals, and the shop’s WhatsApp number. No bank or tax records.']
+      ],
+      why: 'It names one problem, gives a number (40%, 18 kg), and asks only for the access it needs.'
+    },
+    templates: [
+      { id: 'pitch-problem', label: 'Problem statement', fill: 'pProblem', kind: 'text',
+        body: 'In [business name], [what goes wrong] happens [how often / how much: a number].\nThis costs the business [lost sales, time, waste, money].\nBy week 12 I want to [your goal, with a number], by trying [your idea in a few words].' },
+      { id: 'family-questions', label: 'Questions to ask your family member', kind: 'txt', file: 'questions-for-my-family-member.txt',
+        body: 'QUESTIONS TO ASK YOUR FAMILY MEMBER (about 20 minutes)\n\n1. What is the one thing that annoys you most in the business right now?\n2. When does it happen? How often? Can we count it?\n3. What have you already tried? What happened?\n4. Which records do we keep (sales book, Tally, WhatsApp, stock register)?\n5. Which records am I allowed to look at? Which must stay private?\n6. If I fixed this, how would you know it worked?\n7. Is there a small budget I could use for a trial? How much?\n8. Who else in the business should I talk to?\n\nNotes:\n' }
+    ]
+  },
+  2: {
+    lead: 'Your check-in shows the starting number, where it came from, and the class ideas you used.',
+    example: {
+      title: 'Kumar Sweets · mid-point check-in',
+      parts: [
+        ['Starting number', 'Diwali week last year: 1,240 walk-ins, 744 bought (60%). Average wait 27 minutes at peak.'],
+        ['Where it came from', 'Daily sales book (photos uploaded), plus my own count of walk-ins for 3 evenings.'],
+        ['Class ideas used', '1) Queueing / capacity from Operations: the counter serves 2 people a minute, but 4 arrive.\n2) Customer journey map: most drop-off happens at “wait in line”.\n3) Where theory didn’t fit: regular customers will not pre-pay online; they trust a phone call.'],
+        ['Next', 'Trial a WhatsApp pre-order list with pay-at-pickup for 3 weeks.']
+      ],
+      why: 'Every claim has a source, the number is clear, and it says honestly where the textbook did not fit.'
+    },
+    templates: [
+      { id: 'mid-summary', label: 'Check-in summary', fill: 'note-s_mid', kind: 'text',
+        body: 'Starting number: [your “before” figure, with the period it covers]\nWhere it came from: [sales book / Tally / WhatsApp / my own count]\nClass idea 1: [name] — how it explains the problem\nClass idea 2: [name] — how it explains the problem\nWhere theory did not fit: [one honest line]\nWhat I will try next: [your fix]' },
+      { id: 'baseline-sheet', label: 'Starting-numbers sheet', kind: 'csv', file: 'starting-numbers-sheet.csv',
+        body: 'Date,Day,What I counted,Count,Out of (total),Percent,Where the number came from,Notes\n2025-07-01,Mon,Enquiries that became orders,7,20,=D2/E2,WhatsApp chat,example row: delete me\n' }
+    ]
+  },
+  3: {
+    lead: 'Plan the trial before you start, agree a stop rule, and record the same numbers every day.',
+    example: {
+      title: 'Kumar Sweets · trial plan',
+      parts: [
+        ['What we will try', 'WhatsApp pre-order list for 10 best-selling boxes. Customers pick up from a separate counter.'],
+        ['Who and how long', 'Regular customers only, 3 weeks, from the 1st to the 21st.'],
+        ['Stop rule', 'Stop if more than 10% of pre-orders are not picked up in the first week.'],
+        ['What we record each day', 'Pre-orders, pick-ups, walk-in sales, waste in kg, average wait.'],
+        ['Proof we keep', 'Photos of the pre-order list (names hidden), daily sales book, waste log.']
+      ],
+      why: 'It is small, time-boxed, has a clear stop rule, and the same numbers are tracked every day.'
+    },
+    templates: [
+      { id: 'trial-plan', label: 'Trial plan and stop rule', kind: 'txt', file: 'trial-plan.txt',
+        body: 'TRIAL PLAN\n\nWhat I will try:\nOn which product / customers:\nStart date:            End date:\nBudget agreed (if any):\n\nSTOP RULE (agreed with my family member before starting)\nWe stop the trial if:\n\nWhat I will record every day:\n1.\n2.\n3.\n\nProof I will keep (hide names and exact ₹ amounts):\n\nAgreed by (family member):            Date:\n' },
+      { id: 'trial-tracker', label: 'Daily trial tracker', kind: 'csv', file: 'trial-tracker.csv',
+        body: 'Date,Trial group or normal,Customers / enquiries,Orders,Percent,Problems seen,Proof file name,Notes\n2025-08-01,Trial,20,9,=D2/C2,,photo-01.jpg,example row: delete me\n' }
+    ]
+  },
+  4: {
+    lead: 'Show before and after, say what should happen next, and reflect honestly.',
+    example: {
+      title: 'Kumar Sweets · result and handover',
+      parts: [
+        ['Before vs after', 'Walk-ins who bought: 60% → 71%. Peak wait: 27 → 16 minutes. Waste: 18 kg → 11 kg a day.'],
+        ['Decision', 'GROW IT: use pre-orders for all festival weeks; add a pick-up time slot.'],
+        ['Handover note', 'Owner: Mr Kumar. Run the list from the shop phone. Close pre-orders 2 days before. Check the waste log each evening.'],
+        ['Reflection (extract)', 'The textbook said customers prefer paying online first, but our regulars would only pay at pickup. Trust mattered more than convenience…']
+      ],
+      why: 'Numbers are compared fairly, the decision is clear, and the reflection names a real gap between theory and practice.'
+    },
+    templates: [
+      { id: 'handover', label: 'Handover note for the panel', fill: 'note-s_defence', kind: 'text',
+        body: 'Before: [number]   After: [number]   Change: [+/- %]\nDecision: GROW IT / CHANGE IT / STOP IT, because [reason]\nWho will run it next: [name]\nThree steps for them: 1) … 2) … 3) …\nWhat to watch out for: [risk]' },
+      { id: 'reflection', label: '150-word reflection', kind: 'txt', file: 'reflection-150-words.txt',
+        body: 'REFLECTION (about 150 words)\n\nWhat the textbook / class said:\n\nWhat actually happened in our business:\n\nWhy I think they were different:\n\nWhat I would do differently next time:\n\nOne skill I improved, with an example:\n' },
+      { id: 'slides', label: 'Presentation outline (6 slides)', kind: 'txt', file: 'presentation-outline.txt',
+        body: 'PRESENTATION OUTLINE · 6 slides, about 8 minutes\n\n1. The business and the problem (one number)\n2. What I found: starting numbers and class ideas\n3. What I tried, and the stop rule\n4. Before vs after (one clear chart)\n5. Decision and handover: grow, change or stop\n6. What I learned, and what the textbook missed\n\nBring: your evidence files, and your family member’s note.\n' }
+    ]
+  }
+};
+
+function lKit(st, open = false) {
+  const k = KIT[st.n];
+  if (!k) return '';
+  const ex = k.example;
+  open = open || S.kitOpen === st.n;
+  return `<details class="lkit" ${open ? 'open' : ''}>
+    <summary>${JI.spark}<span>See an example and get a template</span></summary>
+    <p class="lkit-lead">${esc(k.lead)}</p>
+    <div class="lkit-ex"><span class="lkit-tag">Example · made-up business</span><b>${esc(ex.title)}</b>
+      <dl>${ex.parts.map(([h, v]) => `<dt>${esc(h)}</dt><dd>${esc(v).replace(/\n/g, '<br>')}</dd>`).join('')}</dl>
+      <p class="lkit-why">${ICON.check}<span><b>Why it is good:</b> ${esc(ex.why)}</span></p></div>
+    <div class="lkit-tpls"><span class="lkit-tag">Templates</span>
+      ${k.templates.map(t => `<div class="lkit-tpl">
+        <span class="lkit-ic">${t.kind === 'csv' ? '▦' : t.kind === 'txt' ? '¶' : '✎'}</span>
+        <span class="lkit-l"><b>${esc(t.label)}</b><small>${t.kind === 'csv' ? 'Spreadsheet · opens in Excel or Google Sheets' : t.kind === 'txt' ? 'Text file to fill in' : 'Fill-in text'}</small></span>
+        <span class="lkit-b">
+          ${t.fill ? `<button type="button" class="lb sm" data-act="tpl-use" data-tpl="${st.n}:${t.id}">Use it</button>` : ''}
+          ${t.file ? `<button type="button" class="lb sm" data-act="tpl-get" data-tpl="${st.n}:${t.id}">${ICON.download}Download</button>` : `<button type="button" class="lb sm" data-act="tpl-copy" data-tpl="${st.n}:${t.id}">Copy</button>`}
+        </span></div>`).join('')}
+    </div></details>`;
+}
+const tplOf = (ref) => { const [n, id] = ref.split(':'); return KIT[n]?.templates.find(t => t.id === id); };
+async function useTemplate(act, ref) {
+  const t = tplOf(ref);
+  if (!t) return;
+  if (act === 'tpl-get') {
+    const blob = new Blob([(t.kind === 'csv' ? '\ufeff' : '') + t.body], { type: t.kind === 'csv' ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: t.file });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return toast(`Downloaded ${t.file}`, 'info');
+  }
+  if (act === 'tpl-copy') {
+    try { await navigator.clipboard.writeText(t.body); toast('Template copied. Paste it where you need it.', 'info'); }
+    catch { toast('Could not copy. Select the text and copy it yourself.', 'info'); }
+    return;
+  }
+  const box = document.getElementById(t.fill);
+  if (!box) return toast('Open the step’s form first, then use the template.', 'info');
+  if (box.value.trim() && !await confirmDialog({ label: 'Template', title: 'Replace what you wrote?', body: 'The box already has text. The template will replace it.', ok: 'Replace', tone: 'primary' })) return;
+  box.value = t.body;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.focus();
+  const m = box.value.indexOf('['); if (m >= 0) box.setSelectionRange(m, box.value.indexOf(']', m) + 1);
+  box.classList.add('lflash'); setTimeout(() => box.classList.remove('lflash'), 1200);
+  toast('Template added. Replace each [ ] with your own words.', 'info');
+}
 function lHow(st, open = true) {
   return `<details class="lhow" ${open ? 'open' : ''}><summary>How to do it</summary><ol>${st.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>
-    <p class="lex"><b>Example</b> ${esc(st.example)}</p></details>`;
+    <p class="lex"><b>In one line</b> ${esc(st.example)}</p></details>${lKit(st)}`;
 }
 // Five numbered circles; the filled ones show the rating.
 function lRate(c, editable, field = 'baseline') {
@@ -1856,7 +1992,7 @@ function jPortal(d, tab) {
         <div class="jcol">
           ${cur ? `<section class="lcard jnext"><span class="jkick">Do this next · Step ${cur.n} of 4</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
             <span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>
-            <div class="jnext-a"><a class="lb primary" href="#/s/${id}/work">${ICON.arrow}Open this step</a><a class="lb" href="#/s/${id}/files">${ICON.upload}Upload proof</a></div></section>` : allDone(d)}
+            <div class="jnext-a"><a class="lb primary" href="#/s/${id}/work">${ICON.arrow}Open this step</a><a class="lb" href="#/s/${id}/files">${ICON.upload}Upload proof</a><a class="lb" href="#/s/${id}/work" data-kit="1">${JI.spark}See an example</a></div></section>` : allDone(d)}
           <section class="lcard"><h3>Semester timeline</h3><p class="lsub">Week ${w} of ${W}. The tall marks are the four steps.</p>${timeline(d)}</section>
         </div>
         <aside class="jcol">
@@ -1950,7 +2086,8 @@ const COMPOSE = (d = S.detail) => `<form id="commentForm" class="lcompose"><labe
 function guideReply(k, d, live) {
   const cur = currentStage(d), s = d.student, moved = '<p class="jmoved">This is open again further down.</p>';
   switch (k) {
-    case 'how': return { html: cur ? `<p>Here is how to do <b>${esc(cur.title)}</b>:</p><ol class="jol">${cur.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol><p class="lex"><b>Example</b> ${esc(cur.example)}</p>` : '<p>You have finished every step.</p>' };
+    case 'how': return { html: cur ? `<p>Here is how to do <b>${esc(cur.title)}</b>:</p><ol class="jol">${cur.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol><p>Tap <b>Show me an example</b> for a worked example and templates.</p>` : '<p>You have finished every step.</p>' };
+    case 'kit': return { wide: true, html: cur ? `<p>Here is a worked example for <b>${esc(cur.title)}</b>, and templates you can use.</p>${lKit(cur, true)}` : '<p>You have finished every step.</p>' };
     case 'submit': return { wide: true, html: !live ? moved : cur ? `<p>${cur.action === 's_pitch' ? 'Fill in your project idea and save it. Then send it to your mentor.' : 'Add a short note and any files, then submit.'}</p>${lAction(cur, d)}` : '' };
     case 'proof': return { wide: true, html: !live ? moved : cur ? `<p>Upload proof for <b>${esc(cur.title)}</b>. Each upload ticks the item.</p>${lItems(cur.items, d)}` : '' };
     case 'skills': return { wide: true, html: !live ? moved : `<p>Rate yourself from 1 (beginner) to 5 (confident). This is your starting point, not a mark.</p>${lSkills(d)}` };
@@ -1999,7 +2136,7 @@ function jGuide(d, tab) {
   const chips = [];
   if (cur) {
     if (cur.action && (state === 'now' || state === 'overdue')) chips.push(['submit', cur.action === 's_pitch' ? 'Fill in my project idea' : 'Submit this step']);
-    if (state === 'now' || state === 'overdue') chips.push(['how', 'Show me how']);
+    if (state === 'now' || state === 'overdue') chips.push(['how', 'Show me how'], ['kit', 'Show me an example']);
     chips.push(['proof', 'Upload proof']);
     if (cur.n === 1 && d.can.editBaseline) chips.push(['skills', 'Rate my starting skills']);
     chips.push(['next', 'What comes after this?']);
