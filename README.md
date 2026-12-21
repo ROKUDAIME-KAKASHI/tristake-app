@@ -88,6 +88,20 @@ Faculty also get a flag when the owner's marks are much higher or lower than the
   Uploading a file to a portfolio item ticks it. Only the student who uploaded a file can remove it.
 - No email reminders or admin/HOD reports yet. Faculty can export the cohort as CSV (opens in Excel).
 
+## Design switch (student screens)
+
+A floating **Design 1 2 3 4** switch (bottom-left) changes how the student's screens look. The choice is
+remembered in the browser. Faculty and business owners always see the classic screens.
+
+| | Design | Idea |
+|---|---|---|
+| 1 | Classic | The full interface: every panel on one screen. |
+| 2 | Focus | Only the next step: what to do, how to do it, an example, and one button. |
+| 3 | Guided steps | The semester as 4 steps (weeks 2, 7, 10, 14), each opening to show what, how and what to submit. |
+| 4 | Phone app | Phone-style screens with a bottom tab bar: Today, My work, Chat, Marks. |
+
+All four use the same data, uploads and rules.
+
 ## Handy features
 
 - **Ctrl+K** (or `/`) opens quick search: jump to any student, section or action.

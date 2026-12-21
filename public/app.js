@@ -207,7 +207,9 @@ async function render() {
       try { S.detail = await api('GET', `/api/students/${r.id}`); }
       catch (e) { toast(e.message, 'err'); return go(homeHash()); }
     }
-    renderShell(renderStudent(r.tab), r);
+    if (useLite()) renderLite(r); else renderShell(renderStudent(r.tab), r);
+  } else if (r.page === 'guide' && useLite()) {
+    return go(homeHash());
   } else if (r.page === 'guide') {
     renderShell(renderGuide(), r);
   } else if (r.page === 'students') {
@@ -219,6 +221,8 @@ async function render() {
 
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
+  document.body.classList.toggle('lite-on', useLite());
+  renderDesignSwitch();
   const run = animate;
   animate = false;
   document.querySelectorAll('[data-count]').forEach(el => {
@@ -1248,13 +1252,20 @@ app.addEventListener('click', async (e) => {
   if (act === 'check') {
     const item = el.dataset.item, done = !el.classList.contains('on');
     el.classList.toggle('on', done);
-    const ev = document.getElementById(`ev-${item}`)?.value || '';
+    const evEl = document.getElementById(`ev-${item}`);
+    const ev = evEl ? evEl.value : (S.detail.checklist.items.find(i => i.id === item)?.evidence || '');
     return mutate('PUT', `/api/students/${sid}/checklist`, { itemId: item, done, evidence: ev }, done ? 'Item ticked' : 'Item unticked');
   }
   if (act === 'tp') {
     if (e.target.closest('a, button, input, label')) return;
     const k = el.dataset.key;
     S.openTp.has(k) ? S.openTp.delete(k) : S.openTp.add(k);
+    animate = false; return render();
+  }
+  if (act === 'lstep') {
+    const k = el.dataset.key, open = el.getAttribute('aria-expanded') === 'true';
+    S.openTp.delete(k); S.openTp.delete('x' + k);
+    S.openTp.add(open ? 'x' + k : k);
     animate = false; return render();
   }
   if (act === 'tp-open') {
@@ -1373,6 +1384,337 @@ app.addEventListener('submit', async (e) => {
     const ok = await mutate('POST', `/api/students/${sid}/comments`, { text: ta.value }, 'Message sent', btn);
     if (ok) document.getElementById('commentText')?.focus();
   }
+});
+
+
+// =====================================================================
+// Design switcher: four ways to show the student's screens.
+//   1 Classic · 2 Focus · 3 Guided steps · 4 Phone app
+// Designs 2–4 are lighter student views built on the same data and actions.
+// =====================================================================
+const DESIGNS = {
+  1: { name: 'Classic', hint: 'The full interface: every panel on one screen' },
+  2: { name: 'Focus', hint: 'One next step at a time, nothing else' },
+  3: { name: 'Guided steps', hint: 'The semester as four clear steps' },
+  4: { name: 'Phone app', hint: 'Phone-style screens with a bottom tab bar' }
+};
+S.design = DESIGNS[localStorage.getItem('design')] ? localStorage.getItem('design') : '1';
+const useLite = () => S.me?.role === 'student' && S.design !== '1';
+
+// The student's semester in four steps, in plain words.
+const STAGES = [
+  {
+    n: 1, week: 2, title: 'Pick your problem', action: 's_pitch', ms: ['s_pitch', 'f_scope', 'o_access'], items: ['c6', 'c10'],
+    what: 'Choose one real problem in your family business that you can measure.',
+    how: [
+      'Talk to your family member about what is going wrong in the business.',
+      'Write a short title and a 2–3 line problem with one number in it.',
+      'Choose your subject area and how much access to the business you will need.',
+      'Submit it. Your mentor approves it, and your family member agrees what data you may use.'
+    ],
+    example: '“WhatsApp catalogue for repeat saree buyers”: 65% of buyers stop replying after asking for a price.'
+  },
+  {
+    n: 2, week: 7, title: 'Show your evidence', action: 's_mid', ms: ['s_mid', 'f_audit'], items: ['c1', 'c2'],
+    what: 'Show what you have found so far, with real numbers.',
+    how: [
+      'Record the starting number for your problem (your “before” figure).',
+      'Use 2–3 ideas from class to explain the problem, and note where they don’t fit.',
+      'Upload your sheets or notes and write a short summary.',
+      'Your mentor checks your method and data and gives feedback.'
+    ],
+    example: 'Starting sheet: 100 enquiries a month, 35 become orders (35%).'
+  },
+  {
+    n: 3, week: 10, title: 'Try your fix', action: null, ms: ['o_pilot'], items: ['c3', 'c4', 'c11'],
+    what: 'Try your solution in the business for 3–4 weeks and keep proof.',
+    how: [
+      'Agree a “stop” rule with your family member before you start.',
+      'Try the change on one product or one group of customers.',
+      'Keep proof: photos, bills, WhatsApp screenshots. Hide exact ₹ amounts.',
+      'Your family member watches the trial and notes what they saw.'
+    ],
+    example: 'A bundle offer for 3 weeks, with orders tracked in a simple sheet.'
+  },
+  {
+    n: 4, week: 14, title: 'Present and reflect', action: 's_defence', ms: ['s_defence', 'f_grade', 'o_verify'], items: ['c5', 'c7', 'c8', 'c9', 'c12', 'c13', 'c14'],
+    what: 'Show the result, what you learned, and what should happen next.',
+    how: [
+      'Compare before and after (percentages are fine).',
+      'Write a short handover: grow it, change it, or stop it.',
+      'Write 150 words on where the textbook didn’t match real life.',
+      'Present to the panel. Your mentor gives 70 marks and your family member 30.'
+    ],
+    example: 'Orders went from 35% to 41% of enquiries; next, try it on two more product lines.'
+  }
+];
+
+const msOf = (d, key) => d.milestones.find(m => m.key === key);
+const itemText = (id) => S.config.checklist.flatMap(g => g.items).find(i => i.id === id)?.text || id;
+
+function stageState(st, d) {
+  if (st.ms.every(k => msOf(d, k).status === 'done')) return 'done';
+  if (st.action) {
+    const a = msOf(d, st.action);
+    if (a.status === 'overdue') return 'overdue';
+    if (a.status === 'open') return 'now';
+    return a.status === 'done' ? 'waiting' : 'later';
+  }
+  // Step 3 has no submission: it is live once the mid-point check-in is in.
+  return msOf(d, 's_mid').status === 'done' ? 'now' : 'later';
+}
+function currentStage(d) {
+  return STAGES.find(st => ['now', 'overdue'].includes(stageState(st, d))) || STAGES.find(st => stageState(st, d) !== 'done') || null;
+}
+const WAIT_TEXT = {
+  f_scope: 'to approve your project', o_access: 'to agree what data you may use', f_audit: 'to review your evidence',
+  o_pilot: 'to watch your trial', f_grade: 'to give your marks', o_verify: 'to confirm the result'
+};
+function waitingOn(st, d) {
+  const who = { faculty: d.student.faculty.name, owner: d.student.owner.name };
+  return st.ms.map(k => msOf(d, k)).filter(m => m.status !== 'done' && milestone(m.key).role !== 'student')
+    .map(m => `${who[milestone(m.key).role]} ${WAIT_TEXT[m.key] || 'to respond'}`);
+}
+function dueText(st, state) {
+  const w = S.config.currentWeek;
+  if (state === 'done') return 'Done';
+  if (state === 'overdue') return `Overdue · was due week ${st.week}`;
+  if (state === 'waiting') return 'Submitted · waiting for others';
+  if (st.week === w) return 'Due this week';
+  if (st.week > w) return `Due week ${st.week} · in ${st.week - w} week${st.week - w === 1 ? '' : 's'}`;
+  return `Week ${st.week}`;
+}
+const stateTone = (s) => ({ done: 'good', overdue: 'bad', now: 'now', waiting: 'wait', later: '' }[s]);
+
+// ----- shared pieces
+function lUpload(item, label = 'Upload a file') {
+  return `<label class="lup" data-drop="${item}">${ICON.upload}<span>${esc(label)}</span><input type="file" multiple data-upload="${item}" accept="${FILE_EXT.map(e => '.' + e).join(',')}"></label><div class="upq" id="upq-${item}"></div>`;
+}
+function lFiles(files, d) {
+  if (!files.length) return '';
+  return `<ul class="lfiles">${files.map(f => {
+    const ext = fileExt(f.name);
+    return `<li><span class="ext x-${esc(ext)}">${esc(ext.toUpperCase())}</span>
+      <a href="/api/files/${f.id}${VIEWABLE.includes(ext) ? '?view=1' : ''}" ${VIEWABLE.includes(ext) ? 'target="_blank" rel="noopener"' : 'download'}>${esc(f.name)}</a>
+      <small>${esc(fmtSize(f.size))}</small>
+      ${d.can.upload ? `<button type="button" class="lx" data-act="file-del" data-fid="${f.id}" aria-label="Remove ${esc(f.name)}" title="Remove">${ICON.x}</button>` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+function lItems(ids, d) {
+  const map = Object.fromEntries(d.checklist.items.map(i => [i.id, i]));
+  return `<div class="litems">${ids.map(id => {
+    const st = map[id], files = d.files.filter(f => f.item_id === id);
+    return `<div class="litem ${st.done ? 'done' : ''}" ${d.can.editChecklist ? `data-drop="${id}"` : ''}>
+      <button type="button" class="check lcheck ${st.done ? 'on' : ''}" ${d.can.editChecklist ? `data-act="check" data-item="${id}"` : 'disabled'} aria-pressed="${st.done}" aria-label="Mark done: ${esc(itemText(id))}">${ICON.check}</button>
+      <div class="lbody"><span>${esc(itemText(id))}</span>${st.evidence ? `<small class="lev">${ICON.link.replace('<svg', '<svg width="12" height="12"')}${esc(st.evidence)}</small>` : ''}${lFiles(files, d)}
+        ${d.can.upload ? lUpload(id, files.length ? 'Add another file' : 'Upload a file') : ''}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+function lProposal(d) {
+  const s = d.student;
+  return `<form id="proposalForm" class="lform">
+    <label><b>Project title</b><input type="text" id="pTitle" maxlength="160" value="${esc(s.project_title)}" placeholder="e.g. WhatsApp catalogue for repeat buyers"></label>
+    <label><b>What is the problem?</b><small>Two or three lines, with one number if you can.</small><textarea id="pProblem" rows="3" maxlength="1500">${esc(s.problem)}</textarea></label>
+    <label><b>Subject area</b><select id="pDomain"><option value="">Choose one</option>${S.config.domains.map(x => `<option ${s.domain === x.domain ? 'selected' : ''}>${esc(x.domain)}</option>`).join('')}</select></label>
+    <fieldset><legend><b>How much access will you need?</b></legend>
+      ${[1, 2, 3].map(n => { const t = S.config.tiers[n]; return `<label class="lradio"><input type="radio" name="tier" value="${n}" ${s.tier === n ? 'checked' : ''}><span><b>${esc(t.title.split(': ')[1])}</b><small>${esc(t.badge)}</small></span></label>`; }).join('')}
+    </fieldset>
+    <button class="lb" type="submit">${ICON.save}Save my proposal</button>
+  </form>`;
+}
+function lAction(st, d) {
+  const state = stageState(st, d);
+  if (state === 'waiting') {
+    const w = waitingOn(st, d);
+    return `<div class="lwait">${ICON.check}<div><b>You have submitted this step.</b><span>Waiting for ${w.map(esc).join(' and ') || 'others'}.</span></div></div>`;
+  }
+  if (state === 'done') return `<div class="lwait ok">${ICON.check}<div><b>Step complete.</b></div></div>`;
+  if (!st.action) {
+    return `<div class="lwait">${ICON.info}<div><b>Nothing to submit here.</b><span>Upload your proof for this step as you go. ${esc(d.student.owner.name)} records the trial.</span></div></div>`;
+  }
+  if (state === 'later') return `<div class="lwait">${ICON.lock}<div><b>Opens later.</b><span>Finish the earlier steps first.</span></div></div>`;
+  const s = d.student;
+  if (st.action === 's_pitch') {
+    const complete = s.project_title && s.problem && s.domain && s.tier;
+    return `${d.can.editProposal ? lProposal(d) : ''}
+      <div class="lsubmit">
+        ${d.can.upload ? `${lFiles(d.files.filter(f => f.item_id === 's_pitch'), d)}${lUpload('s_pitch', 'Attach slides (optional)')}` : ''}
+        <button class="lb primary" data-act="complete" data-key="s_pitch" ${complete ? '' : 'aria-disabled="true"'}>${ICON.send}Send to my mentor</button>
+        ${complete ? '' : '<small>Fill in and save all four fields to send it.</small>'}
+      </div>`;
+  }
+  return `<div class="lsubmit">
+      <label class="lform"><b>${st.action === 's_mid' ? 'Short summary of what you found' : 'Note for the panel (optional)'}</b><textarea id="note-${st.action}" rows="3" maxlength="1000"></textarea></label>
+      ${lFiles(d.files.filter(f => f.item_id === st.action), d)}${d.can.upload ? lUpload(st.action, 'Attach files') : ''}
+      <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
+    </div>`;
+}
+function lHow(st, open = true) {
+  return `<details class="lhow" ${open ? 'open' : ''}><summary>How to do it</summary><ol>${st.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>
+    <p class="lex"><b>Example</b> ${esc(st.example)}</p></details>`;
+}
+function lSkills(d) {
+  const editable = d.can.editBaseline;
+  return `<div class="lskills">${d.competence.map(c => {
+    const def = comp(c.id);
+    return `<div><span><b>${esc(def.label)}</b><small>${esc(def.desc)}</small></span>${editable ? rateCtl(c, 'baseline', 'var(--student)') : pips(c.baseline, 'var(--student)')}</div>`;
+  }).join('')}</div>`;
+}
+function lChat(d) {
+  const msgs = d.comments.map(c => {
+    const me = c.name === S.me.name;
+    return `<div class="lmsg ${me ? 'me' : ''}">${me ? '' : avatar(c.name, c.role)}<div><small>${esc(me ? 'You' : c.name)} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p></div></div>`;
+  }).join('');
+  return `<div class="lthread">${msgs || `<p class="lempty">No messages yet. Ask your mentor or family member anything here.</p>`}</div>
+    <form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to your mentor and family member…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>
+    <p class="lnote">Your mentor (${esc(d.student.faculty.name)}) and family member (${esc(d.student.owner.name)}) both read this chat.</p>`;
+}
+function lMarks(d) {
+  const s = d.student, t = d.totals;
+  if (s.grade_state !== 'released') {
+    return `<div class="lcard center">${ICON.lock.replace('<svg', '<svg width="34" height="34"')}<h3>Your marks are not out yet</h3>
+      <p>In week 14 your mentor gives up to <b>70 marks</b> and your family member up to <b>30</b>. You will see every mark here once your mentor releases them.</p></div>
+      <div class="lcard"><h3>Your starting skills</h3><p class="lsub">${d.can.editBaseline ? 'Rate yourself from 1 to 5. Be honest: this is your starting point, not a mark.' : 'Your week 1 self-ratings.'}</p>${lSkills(d)}</div>`;
+  }
+  return `<div class="lcard center"><span class="lbig">${t.total}<small>/100</small></span>${t.band ? `<span class="lchip good">${esc(t.band.label)}</span>` : ''}</div>
+    <div class="lcard"><h3>Your marks</h3><ul class="lmarks">${S.config.rubric.map(def => { const r = d.rubric.find(x => x.id === def.id); return `<li><span>${esc(def.title)}<small>${def.owner === 'owner' ? 'Family member' : 'Mentor'}</small></span><b>${r.score ?? '—'}<small>/${def.max}</small></b></li>`; }).join('')}</ul></div>`;
+}
+
+// ----- Design 2 · Focus
+function liteFocus(d, tab) {
+  const id = d.student.id, cur = currentStage(d);
+  const back = `<a class="lback" href="#/s/${id}/overview">← Back to my next step</a>`;
+  let main;
+  if (tab === 'work') main = `${back}<h2 class="lh">All my files</h2>${STAGES.map(st => `<div class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</div>`).join('')}`;
+  else if (tab === 'chat') main = `${back}<h2 class="lh">Messages</h2><div class="lcard">${lChat(d)}</div>`;
+  else if (tab === 'marks') main = `${back}<h2 class="lh">Marks</h2>${lMarks(d)}`;
+  else if (!cur) main = `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All four steps are done</h2><p>${d.student.grade_state === 'released' ? 'Well done. Your marks are out.' : 'Well done. Your marks appear once your mentor releases them.'}</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a></div>`;
+  else {
+    const state = stageState(cur, d);
+    main = `<div class="lcard hero ${stateTone(state)}">
+      <span class="lkick">Your next step · Step ${cur.n} of 4</span>
+      <h2>${esc(cur.title)}</h2>
+      <p class="lwhat">${esc(cur.what)}</p>
+      <span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>
+      ${state === 'now' || state === 'overdue' ? lHow(cur, true) : ''}
+      ${lAction(cur, d)}
+    </div>
+    ${cur.n === 1 && d.can.editBaseline ? `<div class="lcard"><h3>Also this week: rate your starting skills</h3><p class="lsub">1 = beginner, 5 = confident. This is not a mark.</p>${lSkills(d)}</div>` : ''}
+    <div class="lcard"><h3>Files for this step</h3><p class="lsub">Upload proof as you go. Each upload ticks the item.</p>${lItems(cur.items, d)}</div>`;
+  }
+  const dots = STAGES.map(st => { const s = stageState(st, d); return `<li class="${s} ${cur && st.n === cur.n ? 'cur' : ''}"><i>${s === 'done' ? ICON.check : st.n}</i><span>${esc(st.title)}</span><small>Wk ${st.week}</small></li>`; }).join('');
+  return `<div class="lite focus">
+    ${liteTop(d)}
+    <main class="lwrap">
+      ${tab === 'overview' ? `<p class="lhello">Hi ${esc(d.student.name.split(' ')[0])} 👋</p>` : ''}
+      ${main}
+      <ol class="ldots" aria-label="Your four steps">${dots}</ol>
+      <nav class="llinks"><a href="#/s/${id}/work">${ICON.file}All my files <b>${d.files.length}</b></a><a href="#/s/${id}/chat">${ICON.send}Messages <b>${d.comments.length}</b></a><a href="#/s/${id}/marks">${ICON.lock}Marks</a></nav>
+    </main>
+  </div>`;
+}
+
+// ----- Design 3 · Guided steps
+function liteSteps(d, tab) {
+  const id = d.student.id, cur = currentStage(d);
+  let main;
+  if (tab === 'chat') main = `<div class="lcard">${lChat(d)}</div>`;
+  else if (tab === 'marks') main = lMarks(d);
+  else {
+    main = `<ol class="lstepper">${STAGES.map(st => {
+      const state = stageState(st, d), key = 'st' + st.n;
+      const open = S.openTp.has(key) || (!S.openTp.has('x' + key) && cur && st.n === cur.n);
+      return `<li class="lstep ${state} ${open ? 'open' : ''}">
+        <button type="button" class="lsh" data-act="lstep" data-key="${key}" aria-expanded="${open}">
+          <i class="lnum">${state === 'done' ? ICON.check : st.n}</i>
+          <span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week} · ${esc(st.what)}</small></span>
+          <span class="lchip ${stateTone(state)}">${esc(state === 'later' ? `Week ${st.week}` : dueText(st, state))}</span>
+        </button>
+        ${open ? `<div class="lsb">
+          ${lHow(st, state !== 'done')}
+          ${st.n === 1 && d.can.editBaseline ? `<h4>Rate your starting skills</h4><p class="lsub">1 = beginner, 5 = confident. This is not a mark.</p>${lSkills(d)}` : ''}
+          <h4>What to submit</h4>${lAction(st, d)}
+          <h4>Proof for this step</h4>${lItems(st.items, d)}
+        </div>` : ''}
+      </li>`;
+    }).join('')}</ol>`;
+  }
+  const done = STAGES.filter(st => stageState(st, d) === 'done').length;
+  return `<div class="lite steps">
+    ${liteTop(d)}
+    <main class="lwrap wide">
+      <header class="lph"><div><span class="lkick">${esc(d.student.business_name)}</span><h1>${esc(d.student.project_title || 'Your family business project')}</h1>
+        <div class="lprog"><i style="width:${done / 4 * 100}%"></i></div><small>${done} of 4 steps done · week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></div>
+        <nav class="lseg"><a href="#/s/${id}/overview" class="${tab !== 'chat' && tab !== 'marks' ? 'on' : ''}">Steps</a><a href="#/s/${id}/chat" class="${tab === 'chat' ? 'on' : ''}">Messages${d.comments.length ? ` <b>${d.comments.length}</b>` : ''}</a><a href="#/s/${id}/marks" class="${tab === 'marks' ? 'on' : ''}">Marks</a></nav>
+      </header>
+      ${main}
+    </main>
+  </div>`;
+}
+
+// ----- Design 4 · Phone app
+function litePhone(d, tab) {
+  const id = d.student.id, cur = currentStage(d);
+  let main, title;
+  if (tab === 'work') {
+    title = 'My work';
+    main = STAGES.map(st => `<section class="lsec"><h3>Step ${st.n} · ${esc(st.title)} <span class="lchip ${stateTone(stageState(st, d))}">${stageState(st, d) === 'done' ? 'Done' : 'Wk ' + st.week}</span></h3>${lItems(st.items, d)}</section>`).join('');
+  } else if (tab === 'chat') { title = 'Chat'; main = lChat(d); }
+  else if (tab === 'marks') { title = 'Marks'; main = lMarks(d); }
+  else {
+    title = 'Today';
+    const state = cur ? stageState(cur, d) : 'done';
+    const next = cur ? STAGES.filter(st => st.n > cur.n) : [];
+    const last = d.comments[d.comments.length - 1];
+    main = `<p class="lhello">Hi ${esc(d.student.name.split(' ')[0])} 👋<small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></p>
+      ${cur ? `<div class="lcard hero ${stateTone(state)}"><span class="lkick">Step ${cur.n} of 4 · ${esc(dueText(cur, state))}</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
+        ${state === 'now' || state === 'overdue' ? lHow(cur, false) : ''}${lAction(cur, d)}</div>
+        <section class="lsec"><h3>Files for this step</h3>${lItems(cur.items, d)}</section>`
+        : `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="36" height="36"')}<h2>All four steps are done</h2>${d.student.grade_state === 'released' ? `<p>Your marks are out.</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a>` : '<p>Your marks appear here once your mentor releases them.</p>'}</div>`}
+      ${next.length ? `<h3 class="lh3">Coming up</h3><ul class="lnext">${next.map(st => `<li><i>${st.n}</i><span><b>${esc(st.title)}</b><small>Week ${st.week}</small></span></li>`).join('')}</ul>` : ''}
+      ${last ? `<h3 class="lh3">Latest message</h3><a class="lcard lpeek" href="#/s/${id}/chat">${avatar(last.name, last.role)}<span><b>${esc(last.name === S.me.name ? 'You' : last.name)}</b><small>${esc(last.text)}</small></span></a>` : ''}`;
+  }
+  const tabs = [['overview', 'Today', ICON.project], ['work', 'My work', ICON.file], ['chat', 'Chat', ICON.send], ['marks', 'Marks', ICON.lock]];
+  return `<div class="lite phone">
+    <header class="lpt"><b>${esc(title)}</b><button class="lacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}</button></header>
+    <main class="lwrap">${main}</main>
+    <nav class="lbar">${tabs.map(([k, l, ic]) => `<a href="#/s/${id}/${k}" class="${(tab === k || (k === 'overview' && !['work', 'chat', 'marks'].includes(tab))) ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('')}</nav>
+  </div>`;
+}
+
+function liteTop(d) {
+  return `<header class="ltop"><span class="lbrand">${LOGO}<b>Family Business Project</b></span>
+    <span class="lwk">Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
+    <button class="lacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(S.me.name.split(' ')[0])}</span></button></header>`;
+}
+
+function renderLite(r) {
+  const d = S.detail;
+  const html = { 2: liteFocus, 3: liteSteps, 4: litePhone }[S.design](d, r.tab);
+  app.innerHTML = html;
+}
+
+// The floating switch, on every screen.
+function renderDesignSwitch() {
+  let el = document.getElementById('designSwitch');
+  if (!el) { el = document.createElement('div'); el.id = 'designSwitch'; document.body.appendChild(el); }
+  el.className = `dswitch ${useLite() && S.design === '4' ? 'up' : ''}`;
+  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#designSwitch [data-design]');
+  if (!b) return;
+  const k = b.dataset.design;
+  if (k === S.design) return;
+  S.design = k;
+  localStorage.setItem('design', k);
+  toast(`Design ${k} · ${DESIGNS[k].name}`, 'info', 1800);
+  if (k !== '1' && S.me && S.me.role !== 'student') toast('Designs 2–4 change the student screens. Sign in as a student to see them.', 'info', 4200);
+  animate = true;
+  const r = route();
+  if (r.page === 's' && r.tab !== 'overview') return go(`#/s/${r.id}/overview`);
+  render();
 });
 
 boot();
