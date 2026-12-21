@@ -1736,13 +1736,11 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
-// ----- Student polish: moving light border on the current step, spotlight cards, sliding tab pill.
-const BEAM_SEL = ['.jstop.cur .jstopc', 'section.jnext', '.jcolb.todo .jcards > .jcard:first-child', '.jchip.hot', 'section.next'];
+// ----- Polish (every screen): moving light border on the current step, spotlight cards, sliding tab pill.
+const BEAM_SEL = ['.jstop.cur .jstopc', 'section.jnext', '.jcolb.todo .jcards > .jcard:first-child', '.jchip.hot', 'section.next', '.jtasks > .jtask:first-child'];
 let lastPill = null;
 function polishStudent() {
-  const stu = S.me && S.me.role === 'student';
-  document.body.classList.toggle('stu-polish', !!(S.me && S.me.role === 'student'));
-  if (!stu) return;
+  document.body.classList.add('polish');
   BEAM_SEL.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('beam')));
   // Sliding pill: starts where the last active tab was, glides to the new one.
   const bar = document.querySelector('.jtabs');
@@ -1764,8 +1762,8 @@ function polishStudent() {
 }
 // Spotlight that follows the pointer on cards (desktop only).
 document.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || !document.body.classList.contains('stu-polish')) return;
-  const c = e.target.closest && e.target.closest('.lite .lcard, .jstopc, .jcard, .jrow');
+  if (e.pointerType !== 'mouse' || !document.body.classList.contains('polish')) return;
+  const c = e.target.closest && e.target.closest('.lite .lcard, .jstopc, .jcard, .jrow, .jtask, .jstu, .jstat, .si-acct, .panel, .kpi');
   if (!c) return;
   const r = c.getBoundingClientRect();
   c.style.setProperty('--mx', (e.clientX - r.left) + 'px');

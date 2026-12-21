@@ -1815,32 +1815,33 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
    =================================================================== */
 /* Border beam: a light that runs around the current step. */
 @property --bb { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.stu-polish .beam { position: relative; }
-.stu-polish .beam::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 2;
+.polish .beam { position: relative; }
+.polish .si-acct.on { position: relative; }
+.polish .beam::after, .polish .si-acct.on::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 2;
   background: conic-gradient(from var(--bb), transparent 0deg 250deg, rgba(255, 210, 2, .0) 260deg, #ffd202 300deg, #f47a10 335deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
   animation: bbSpin 4.5s linear infinite; }
-.stu-polish .jchip.hot.beam::after { padding: 2px; background: conic-gradient(from var(--bb), transparent 0deg 240deg, #fff 310deg, #ffd202 340deg, transparent 360deg); }
+.polish .jchip.hot.beam::after { padding: 2px; background: conic-gradient(from var(--bb), transparent 0deg 240deg, #fff 310deg, #ffd202 340deg, transparent 360deg); }
 @keyframes bbSpin { to { --bb: 360deg; } }
 
 /* Spotlight that follows the pointer. */
-.stu-polish .spot:not(.jnext):not(.next) { background-image: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .075), transparent 60%); }
-.stu-polish .jnext.spot { background: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .10), transparent 60%), linear-gradient(135deg, #fff 55%, #fff4e8); }
+.polish .spot:not(.jnext):not(.next) { background-image: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .075), transparent 60%); }
+.polish .jnext.spot { background: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .10), transparent 60%), linear-gradient(135deg, #fff 55%, #fff4e8); }
 
 /* Blur-fade: page sections settle in one after another. */
 @keyframes jBlurIn { from { opacity: 0; filter: blur(8px); transform: translateY(10px); } to { opacity: 1; filter: none; transform: none; } }
-.stu-polish.enter main > *, .stu-polish.enter .jpath > li, .stu-polish.enter .jcolb, .stu-polish.enter .jstats > * { animation: jBlurIn .6s cubic-bezier(.2, .8, .2, 1) both; }
-.stu-polish.enter main > *:nth-child(2), .stu-polish.enter .jpath > li:nth-child(2), .stu-polish.enter .jcolb:nth-child(2), .stu-polish.enter .jstats > :nth-child(2) { animation-delay: .07s; }
-.stu-polish.enter main > *:nth-child(3), .stu-polish.enter .jpath > li:nth-child(3), .stu-polish.enter .jcolb:nth-child(3), .stu-polish.enter .jstats > :nth-child(3) { animation-delay: .14s; }
-.stu-polish.enter main > *:nth-child(4), .stu-polish.enter .jpath > li:nth-child(4), .stu-polish.enter .jstats > :nth-child(4) { animation-delay: .21s; }
-.stu-polish.enter main > *:nth-child(n+5) { animation-delay: .28s; }
+.polish.enter .lite main > *, .polish.enter .jpath > li, .polish.enter .jcolb, .polish.enter .jstats > *, .polish.enter .jtasks > *, .polish.enter .jstus > *, .polish.enter .si-main > form > *, .polish.enter .si-hero > * { animation: jBlurIn .6s cubic-bezier(.2, .8, .2, 1) both; }
+.polish.enter .lite main > *:nth-child(2), .polish.enter .jpath > li:nth-child(2), .polish.enter .jcolb:nth-child(2), .polish.enter .jstats > :nth-child(2) { animation-delay: .07s; }
+.polish.enter .lite main > *:nth-child(3), .polish.enter .jpath > li:nth-child(3), .polish.enter .jcolb:nth-child(3), .polish.enter .jstats > :nth-child(3) { animation-delay: .14s; }
+.polish.enter .lite main > *:nth-child(4), .polish.enter .jpath > li:nth-child(4), .polish.enter .jstats > :nth-child(4) { animation-delay: .21s; }
+.polish.enter .lite main > *:nth-child(n+5) { animation-delay: .28s; }
 
 /* Ticks draw themselves when a page opens. */
-.stu-polish.enter .lcheck.on svg { animation: pop .45s cubic-bezier(.2, .8, .2, 1) .25s both; }
+.polish.enter .lcheck.on svg { animation: pop .45s cubic-bezier(.2, .8, .2, 1) .25s both; }
 
 /* Shimmering name of the next step in the hero. */
 @keyframes jGrad { to { background-position: 200% 0; } }
-.stu-polish .jhero p b { background: linear-gradient(90deg, #ffd202, #ffb347, #fff3b0, #ffd202); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: jGrad 5s linear infinite; }
+.polish .jhero p b { background: linear-gradient(90deg, #ffd202, #ffb347, #fff3b0, #ffd202); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: jGrad 5s linear infinite; }
 
 /* Sliding pill under the active tab. */
 .jtabs.pilled { position: relative; }
@@ -1851,11 +1852,22 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .jtabs.light .jpill { box-shadow: 0 1px 4px rgba(10, 36, 87, .15); }
 
 /* Buttons press in. */
-.stu-polish .lb:active:not(:disabled), .stu-polish .jchip:active { transform: scale(.97); }
+.polish .lb:active:not(:disabled), .polish .jchip:active { transform: scale(.97); }
 
 @media (prefers-reduced-motion: reduce) {
-  .stu-polish .beam::after { animation: none; background: linear-gradient(135deg, #ffd202, #f47a10); opacity: .9; }
-  .stu-polish.enter main > *, .stu-polish.enter .jpath > li, .stu-polish.enter .jcolb, .stu-polish.enter .jstats > *, .stu-polish.enter .lcheck.on svg { animation: none; }
-  .stu-polish .jhero p b { animation: none; }
+  .polish .beam::after { animation: none; background: linear-gradient(135deg, #ffd202, #f47a10); opacity: .9; }
+  .polish.enter .lite main > *, .polish.enter .jpath > li, .polish.enter .jcolb, .polish.enter .jstats > *, .polish.enter .lcheck.on svg { animation: none; }
+  .polish .jhero p b { animation: none; }
   .jpill { transition: none; }
 }
+
+/* Polish for Classic, staff lists and sign-in */
+.polish .kpi, .polish .jstu, .polish .jtask, .polish .jstat { transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s, border-color .2s; }
+.polish .kpi:hover, .polish .jstu:hover, .polish .jstat:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -22px rgba(10, 36, 87, .55); }
+.polish .jtask:hover { transform: translateX(3px); }
+.polish tbody tr { transition: background .15s; }
+.polish tbody tr:hover { background: rgba(21, 101, 192, .04); }
+.polish .si-acct { transition: transform .18s, background .18s, border-color .18s; }
+.polish .si-acct:hover { transform: translateX(3px); }
+.polish .si-acct.spot { background-image: radial-gradient(260px circle at var(--mx) var(--my), rgba(244, 122, 16, .08), transparent 60%); }
+@media (prefers-reduced-motion: reduce) { .polish .kpi:hover, .polish .jstu:hover, .polish .jstat:hover, .polish .jtask:hover, .polish .si-acct:hover { transform: none; } }
