@@ -1871,3 +1871,22 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .polish .si-acct:hover { transform: translateX(3px); }
 .polish .si-acct.spot { background-image: radial-gradient(260px circle at var(--mx) var(--my), rgba(244, 122, 16, .08), transparent 60%); }
 @media (prefers-reduced-motion: reduce) { .polish .kpi:hover, .polish .jstu:hover, .polish .jstat:hover, .polish .jtask:hover, .polish .si-acct:hover { transform: none; } }
+
+/* Back / forward: top-left, next to the logo or under it */
+.jhist.jhist-l { margin: 0 6px 0 0; }
+.jhist-l + .jtitle, .jhist-l + .jbot { margin-left: 4px; }
+.jtop .jbell, .jgh .jbell { margin-left: auto; }
+.jside-hist { padding: 2px 14px 10px; }
+.jside-hist .jhist-s { margin: 0; }
+.side-hist { padding: 0 16px 12px; }
+.side-hist .jhist-c { margin: 0; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16); }
+.side-hist .jhist-c button { color: #fff; }
+.side-hist .jhist-c button:disabled { color: rgba(255, 255, 255, .3); }
+.side-hist .jhist-c button:hover:not(:disabled), .jside-hist .jhist-s button:hover:not(:disabled) { background: rgba(255, 255, 255, .14); color: #ffd202; }
+body.side-min .jside-hist, body.side-min .side-hist { padding-left: 0; padding-right: 0; display: flex; justify-content: center; }
+@media (max-width: 560px) { .jhist.jhist-l { margin-right: 2px; } .jhist-l button { width: 28px; height: 28px; } .jtop .jdiv, .jgh .jdiv { display: none; } }
+.jside-hist, .side-hist { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-hist .jx { width: 36px; height: 36px; border: 0; background: rgba(255, 255, 255, .1); color: #fff; border-radius: 10px; display: grid; place-items: center; cursor: pointer; }
+.side-hist .jx:hover, .jside-hist .jx:hover { background: rgba(255, 255, 255, .18); }
+body.side-min .jside-hist, body.side-min .side-hist { flex-direction: column; gap: 8px; }
+body.side-min .jside-hist .jhist, body.side-min .side-hist .jhist { flex-direction: column; border-radius: 16px; }

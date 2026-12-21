@@ -520,7 +520,7 @@ function renderShell(body, r) {
   app.innerHTML = `
   <div class="shell ${S.navOpen ? 'nav-open' : ''}">
     <aside class="side" aria-label="Main">
-      <div class="brand jbrand">${JLOGO_W}<small>Family Business Project</small>${SIDECOL()}</div>
+      <div class="brand jbrand">${JLOGO_W}<small>Family Business Project</small>${SIDECOL()}</div><div class="side-hist">${NAVBTNS('jhist jhist-c')}${BELL('jx jbell-s')}</div>
       <span class="navlabel label">Workspace</span>
       <nav>${nav}</nav>
       <div class="sys">
@@ -530,7 +530,7 @@ function renderShell(body, r) {
       </div>
       <div class="who">
         <div class="row">${avatar(me.name, me.role)}<div><strong>${esc(me.name)}</strong><span>${esc(ROLE[me.role])}</span></div></div>
-        ${NAVBTNS('jhist jhist-c')}${BELL('btn sm cbell')}<button class="btn sm" data-act="acct" aria-haspopup="menu">Account</button>
+        <button class="btn sm" data-act="acct" aria-haspopup="menu">Account</button>
       </div>
     </aside>
     <div class="main">
@@ -2330,9 +2330,9 @@ function ring(done, total, size = 88, label = 'steps') {
     <text x="18" y="17.5" text-anchor="middle">${done}/${total}</text><text x="18" y="23.5" text-anchor="middle" class="sm">${label}</text></svg>`;
 }
 function jTop(d) {
-  return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
+  return `<header class="jtop">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}<span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    ${NAVBTNS()}${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
 }
 function jTabs(id, tab, list, cls = '') {
   return `<nav class="jtabs ${cls}">${list.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${tab === k ? 'on' : ''}">${ic || ''}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>`;
@@ -2438,9 +2438,9 @@ function jPortal(d, tab) {
       </div>`;
   }
   return `<div class="lite jn portal">
-    <aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
+    <aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><div class="jside-hist">${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}</div><p class="jside-t">Family Business Project</p>
       <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
-      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span>${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}<button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
+      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
     </aside>
     <main class="jmain jan">${main}</main></div>`;
 }
@@ -2538,10 +2538,10 @@ function guideReply(k, d, live) {
 function jGuide(d, tab) {
   const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
   const w = S.config.currentWeek, W = S.config.totalWeeks, t = ['chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
-  const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>
+  const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
-    ${NAVBTNS()}${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
   if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : t === 'todo' ? lTodos(d) : lMarks(d)}</main></div>`;
 
   const state = cur ? stageState(cur, d) : 'done';
@@ -2760,9 +2760,9 @@ const greet = () => `Good ${partOfDay()}, ${esc(shortName())}`;
 const roleWord = () => S.me.role === 'faculty' ? 'Faculty mentor' : 'Family member';
 
 function sTop() {
-  return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
+  return `<header class="jtop">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}<span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    ${NAVBTNS()}${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 const backLink = () => S.students.length > 1 ? `<a class="jback" href="#/students">${ICON.arrow}All students</a>` : '';
 const sTabList = (d) => [['overview', 'My jobs', JI.path], ['todo', 'Feedback', JI.todo, todoOpen(d).length], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
@@ -2816,10 +2816,10 @@ function sSide(d, t) {
         .map(([k, l, ic, n]) => `<a href="#/s/${d.student.id}/${k}" class="${t === k ? 'on' : ''}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')
     : `<a href="#/students" class="on">${JI.home}<span>Dashboard</span></a>`;
   const others = S.students.slice(0, 12).map(s => `<a href="#/s/${s.id}/overview" class="jsub ${d && d.student.id === s.id ? 'on' : ''}">${avatar(s.name, 'student')}<span>${esc(s.name)}</span>${s.myActions.length ? '<i class="jdot"></i>' : ''}</a>`).join('');
-  return `<aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><p class="jside-t">Family Business Project</p>
+  return `<aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><div class="jside-hist">${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}</div><p class="jside-t">Family Business Project</p>
     <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
     ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
-    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span>${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}<button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
+    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
 }
 function sPortalHome() {
   const all = S.students, tasks = sTasks(), fac = S.me.role === 'faculty';
@@ -2936,10 +2936,10 @@ function sBoard(d, tab) {
 // ----- Design 4 · Guide chat
 function sGuideHead(d, t) {
   const w = S.config.currentWeek, W = S.config.totalWeeks;
-  return `<header class="jgh">${JLOGO}<span class="jdiv"></span>
+  return `<header class="jgh">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${d ? jTabs(d.student.id, t, [['overview', 'Guide', JI.spark], ...sTabList(d).slice(1)], 'light') : ''}
-    ${NAVBTNS()}${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    ${BELL()}<button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 function chatThread(intro, reply) {
   const list = [...intro.map(html => ({ html })), ...S.gLog], lastAt = {};
