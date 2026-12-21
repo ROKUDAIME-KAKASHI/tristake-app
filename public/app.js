@@ -1592,7 +1592,7 @@ function liteFocus(d, tab) {
   else if (!cur) main = `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All four steps are done</h2><p>${d.student.grade_state === 'released' ? 'Well done. Your marks are out.' : 'Well done. Your marks appear once your mentor releases them.'}</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a></div>`;
   else {
     const state = stageState(cur, d);
-    main = `<div class="lcard hero ${stateTone(state)}">
+    main = `<div class="lcard hero ${stateTone(state)}" data-n="0${cur.n}">
       <span class="lkick">Your next step · Step ${cur.n} of 4</span>
       <h2>${esc(cur.title)}</h2>
       <p class="lwhat">${esc(cur.what)}</p>
@@ -1668,7 +1668,7 @@ function litePhone(d, tab) {
     const next = cur ? STAGES.filter(st => st.n > cur.n) : [];
     const last = d.comments[d.comments.length - 1];
     main = `<p class="lhello">Hi ${esc(d.student.name.split(' ')[0])} 👋<small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></p>
-      ${cur ? `<div class="lcard hero ${stateTone(state)}"><span class="lkick">Step ${cur.n} of 4 · ${esc(dueText(cur, state))}</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
+      ${cur ? `<div class="lcard hero ${stateTone(state)}" data-n="0${cur.n}"><span class="lkick">Step ${cur.n} of 4 · ${esc(dueText(cur, state))}</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
         ${state === 'now' || state === 'overdue' ? lHow(cur, false) : ''}${lAction(cur, d)}</div>
         <section class="lsec"><h3>Files for this step</h3>${lItems(cur.items, d)}</section>`
         : `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="36" height="36"')}<h2>All four steps are done</h2>${d.student.grade_state === 'released' ? `<p>Your marks are out.</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a>` : '<p>Your marks appear here once your mentor releases them.</p>'}</div>`}

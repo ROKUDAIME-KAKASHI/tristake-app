@@ -927,3 +927,88 @@ body.lite-on { background: #f4f5f7; background-image: none; }
 .lite.phone .lcompose { position: sticky; bottom: 74px; background: #f4f5f7; padding-bottom: 6px; }
 @media (max-width: 560px) { .lite.phone { box-shadow: none; } .ltop .lbrand b { display: none; } }
 @media (max-width: 560px) { .dswitch .dn, .dswitch .dl { display: none; } .dswitch { padding: 4px; left: 10px; } .dswitch button { width: 28px; height: 28px; } }
+
+/* ----- Lighter designs: atmosphere (gradient, drafting grid, side rails) */
+body.lite-on {
+  background-color: #eef2f3;
+  background-image:
+    radial-gradient(1100px 520px at 8% -8%, rgba(13, 127, 130, .20), transparent 62%),
+    radial-gradient(900px 480px at 100% -4%, rgba(255, 194, 26, .20), transparent 60%),
+    radial-gradient(800px 600px at 50% 110%, rgba(43, 76, 242, .07), transparent 60%),
+    linear-gradient(rgba(13, 127, 130, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 127, 130, .055) 1px, transparent 1px),
+    linear-gradient(180deg, #e9f1f2 0%, #f3f5f7 55%, #f1f2f6 100%);
+  background-size: auto, auto, auto, 28px 28px, 28px 28px, auto;
+  background-attachment: fixed;
+}
+.ltop { background: rgba(255, 255, 255, .82); border-bottom: 0; }
+.ltop::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: linear-gradient(90deg, var(--student), #46b3a4 45%, var(--caution)); }
+
+/* Ruler rails either side of the column, with a tick every 28px and a heavier one every 140px. */
+.lite .lwrap { position: relative; }
+.lite .lwrap::before, .lite .lwrap::after {
+  content: ''; position: absolute; top: 10px; bottom: 10px; width: 12px; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 5px, rgba(13, 127, 130, .28) 5px, rgba(13, 127, 130, .28) 6px, transparent 6px),
+    repeating-linear-gradient(180deg, rgba(13, 127, 130, .35) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(180deg, rgba(13, 127, 130, .55) 0 2px, transparent 2px 140px);
+  background-size: 100% 100%, 6px 100%, 12px 100%;
+  background-repeat: no-repeat;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 60px, #000 calc(100% - 60px), transparent);
+          mask: linear-gradient(180deg, transparent, #000 60px, #000 calc(100% - 60px), transparent);
+}
+.lite .lwrap::before { left: -34px; background-position: 0 0, 6px 0, 0 0; }
+.lite .lwrap::after { right: -34px; transform: scaleX(-1); background-position: 0 0, 6px 0, 0 0; }
+@media (max-width: 760px) { .lite .lwrap::before, .lite .lwrap::after { display: none; } }
+
+/* Cards: a little depth, and a soft tint on the hero */
+.lite .lcard, .lite .lstep, .lite .lsec { box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 12px 32px -18px rgba(13, 60, 70, .28); }
+.lcard.hero { position: relative; overflow: hidden;
+  background: linear-gradient(140deg, #ffffff 55%, rgba(13, 127, 130, .07) 100%); }
+.lcard.hero::before { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 194, 26, .16), transparent 70%); pointer-events: none; }
+.lcard.hero[data-n]::after { content: attr(data-n); position: absolute; right: 20px; top: 12px;
+  font: 700 76px/1 var(--mono); letter-spacing: -.04em; color: rgba(13, 127, 130, .09); pointer-events: none; }
+.lcard.hero > * { position: relative; }
+
+/* Design 3 header: a framed banner instead of bare text */
+.lite.steps .lph { background: linear-gradient(120deg, #0d4f55 0%, #0d7f82 60%, #2a9d8f 100%); color: #fff; border-radius: 20px;
+  padding: 24px 24px 20px; position: relative; overflow: hidden; box-shadow: 0 18px 40px -22px rgba(13, 79, 85, .7); }
+.lite.steps .lph::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px);
+  background-size: 22px 22px; -webkit-mask: linear-gradient(100deg, transparent 30%, #000); mask: linear-gradient(100deg, transparent 30%, #000); }
+.lite.steps .lph > * { position: relative; }
+.lite.steps .lph .lkick { color: var(--caution); }
+.lite.steps .lph small { color: #cfe7e6; }
+.lite.steps .lprog { background: rgba(255, 255, 255, .22); }
+.lite.steps .lprog i { background: var(--caution); }
+.lite.steps .lseg { background: rgba(255, 255, 255, .16); }
+.lite.steps .lseg a { color: #e6f4f3; }
+.lite.steps .lseg a.on { background: #fff; color: var(--lt); }
+.lite.steps .lseg b { background: rgba(255, 255, 255, .25); color: inherit; }
+.lite.steps .lseg a.on b { background: #e3e7eb; }
+
+/* Design 3: a connecting line down the step numbers */
+.lstepper::before { content: ''; position: absolute; left: 35px; top: 28px; bottom: 28px; width: 2px;
+  background: linear-gradient(180deg, var(--good), var(--student) 50%, #d5dbe0); border-radius: 2px; }
+.lstep { position: relative; }
+
+/* Design 4: the phone column sits on the gradient like a device */
+.lite.phone { background: rgba(244, 246, 248, .94); box-shadow: 0 0 0 1px rgba(13, 79, 85, .12), 0 30px 80px -30px rgba(13, 60, 70, .45); }
+.lite.phone .lwrap::before, .lite.phone .lwrap::after { display: none; }
+.lite.phone .lpt { background: linear-gradient(120deg, #0d4f55, #0d7f82); color: #fff; border-bottom: 0; }
+.lite.phone .lpt .lacct { border-color: rgba(255, 255, 255, .4); background: transparent; }
+
+/* Focus: the four dots sit on a track */
+.ldots::before { content: ''; position: absolute; top: 15px; left: 12.5%; right: 12.5%; height: 2px; background: #d5dbe0; z-index: 0; }
+.ldots li { position: relative; z-index: 1; }
+/* Rails, redrawn: a solid line plus ticks hanging off it */
+.lite .lwrap::before, .lite .lwrap::after {
+  width: 10px; transform: none;
+  background: repeating-linear-gradient(180deg, rgba(13, 127, 130, .45) 0 1px, transparent 1px 28px) no-repeat,
+              repeating-linear-gradient(180deg, rgba(13, 127, 130, .6) 0 2px, transparent 2px 140px) no-repeat;
+  background-size: 6px 100%, 10px 100%;
+}
+.lite .lwrap::before { left: -34px; border-left: 1px solid rgba(13, 127, 130, .35); background-position: 0 0, 0 0; }
+.lite .lwrap::after { right: -34px; border-right: 1px solid rgba(13, 127, 130, .35); background-position: right 0 top 0, right 0 top 0; }
