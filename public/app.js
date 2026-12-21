@@ -458,7 +458,7 @@ function renderShell(body, r) {
   app.innerHTML = `
   <div class="shell ${S.navOpen ? 'nav-open' : ''}">
     <aside class="side" aria-label="Main">
-      <div class="brand">${LOGO}<span><b>Tri-Stakeholder</b><small>Assignment system</small></span></div>
+      <div class="brand jbrand">${JLOGO_W}<small>Family Business Project</small></div>
       <span class="navlabel label">Workspace</span>
       <nav>${nav}</nav>
       <div class="sys">
