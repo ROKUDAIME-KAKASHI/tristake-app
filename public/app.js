@@ -127,7 +127,8 @@ function paletteItems() {
       .forEach(([t, l]) => items.push({ icon: ICON.arrow, title: `${l} · ${S.detail.student.name}`, sub: 'Section', run: () => go(`#/s/${id}/${t}`) }));
   }
   if (S.me.role === 'faculty') items.push({ icon: ICON.download, title: 'Export cohort as CSV', sub: 'Action', run: exportCsv });
-  items.push({ icon: ICON.people, title: 'Switch account', sub: 'Action', run: logout });
+  items.push({ icon: ICON.people, title: 'Switch account', sub: 'Action', run: () => logout({ note: { tone: 'info', text: 'Choose the account to switch to.' } }) });
+  items.push({ icon: SI.out, title: 'Sign out', sub: 'Action', run: () => logout({ note: { tone: 'ok', text: 'You have signed out.' } }) });
   return items;
 }
 
@@ -226,7 +227,7 @@ async function render() {
 
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
-  document.body.classList.toggle('lite-on', useLite());
+  document.body.classList.toggle('lite-on', useLite() || !S.me);
   renderDesignSwitch();
   const run = animate;
   animate = false;
@@ -264,90 +265,161 @@ window.addEventListener('hashchange', () => {
   render().then(() => window.scrollTo({ top: 0 }));
 });
 
-// ---------------------------------------------------------------- login
-async function renderLogin() {
-  let users = [];
-  try { users = (await api('GET', '/api/demo-users')).users; } catch { /* empty list */ }
-  const pick = (name) => users.find(u => u.name === name);
-  const quick = [
-    { u: pick('Ananya Reddy'), role: 'student', c: 'var(--student)', sees: 'Own project only · writes the pitch, rates the baseline, keeps the portfolio. Sees marks after release.' },
-    { u: pick('Dr. Kavya Menon'), role: 'faculty', c: 'var(--faculty)', sees: 'Assigned cohort · approves scope, audits method, awards 70 marks, locks and releases grades.' },
-    { u: pick('Ramesh Reddy'), role: 'owner', c: 'var(--owner)', sees: "Family member's project · signs off data and budget, observes the pilot, awards 30 marks." }
-  ].filter(q => q.u);
-  const groups = ['faculty', 'student', 'owner'].map(role => `<optgroup label="${esc(ROLE[role])}">${users.filter(u => u.role === role).map(u => `<option value="${u.id}">${esc(u.name)}${u.title ? ' · ' + esc(u.title) : ''}</option>`).join('')}</optgroup>`).join('');
+// ---------------------------------------------------------------- sign in
+// One page in JAIN colours: pick who you are, find your name, sign in.
+const SIGN = {
+  student: { label: 'Student', icon: 'student', does: 'Run a project in your family business and upload proof of what changed.', find: 'Search by name or roll number' },
+  faculty: { label: 'Faculty mentor', icon: 'faculty', does: 'Approve projects, check the evidence and award 70 of the 100 marks.', find: 'Search by name' },
+  owner: { label: 'Family member', icon: 'owner', does: 'Open up the business, watch the trial and award the other 30 marks.', find: 'Search by name or business' }
+};
+const SI = {
+  student: I('<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>'),
+  faculty: I('<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4M7 9h6M7 12h4"/>'),
+  owner: I('<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/>'),
+  out: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+  swap: I('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
+  in: I('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'),
+  user: I('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')
+};
+S.signRole = S.signRole || 'student';
+S.signQ = '';
+S.signPick = null;
+S.signNote = null; // { tone, text } shown once above the form
 
+async function renderLogin() {
+  if (!S.signUsers) {
+    try { S.signUsers = (await api('GET', '/api/demo-users')).users; } catch { S.signUsers = []; }
+  }
+  const role = S.signRole;
+  const note = S.signNote;
+  S.signNote = null;
   app.innerHTML = `
-  <div class="login">
-    <section class="login-hero">
-      <div class="top-row">
-        <div class="brand">${LOGO}<span><b>Tri-Stakeholder</b><small>BBA curriculum · Wk 1–14</small></span></div>
-        <span class="tag live" style="background:transparent;color:#ffc21a;border-color:#3a424d">System online</span>
+  <div class="lite signin">
+    <section class="si-hero">
+      <img class="si-logo" src="/brand/jain-logo-white.png" alt="JAIN (Deemed-to-be University)" width="190" height="47">
+      <div class="si-copy">
+        <span class="si-eyebrow">BBA · Family Business Project</span>
+        <h1>Learn business inside a real family business.</h1>
+        <p>One project, three people. Each person signs in to see only their own part.</p>
       </div>
-      <div>
-        <h1 class="${anim(0).trim()}">Theory meets the <em>shop floor</em>.</h1>
-        <p class="lede">Students become resident consultants inside a real family business. Faculty hold the academic line and award 70 marks; the business owner opens the books and awards 30.</p>
-      </div>
-      ${heroDiagram()}
-      <div class="specs">
-        <div><b data-count="3">3</b><span>Stakeholders</span></div>
-        <div><b data-count="4">4</b><span>Touchpoints</span></div>
-        <div><b data-count="14">14</b><span>Weeks</span></div>
-        <div><b data-count="100">100</b><span>Marks</span></div>
-      </div>
+      <ol class="si-roles">
+        ${Object.entries(SIGN).map(([k, v]) => `<li>${SI[v.icon]}<span><b>${v.label}</b><small>${v.does}</small></span></li>`).join('')}
+      </ol>
+      <p class="si-foot">${S.config.totalWeeks}-week semester project · 100 marks</p>
     </section>
-    <section class="login-side">
-      <div>
-        <span class="label">Access control</span>
-        <h2 style="font-size:30px;margin-top:6px">Choose how you sign in</h2>
-        <p class="muted" style="margin-top:6px">Each role sees a different slice of the same project, enforced by the server.</p>
-      </div>
-      <div class="role-cards">
-        ${quick.map((q, i) => `
-          <button class="role-card${rc()}" style="--c:${q.c}${animate ? `;--i:${i + 1}` : ''}" data-act="login" data-uid="${q.u.id}">
-            ${avatar(q.u.name, q.role, 'lg')}
-            <span><span class="code">${CODE[q.role]} · ${esc(ROLE[q.role])}</span><strong>${esc(q.u.name)}</strong><span class="sees">${esc(q.sees)}</span></span>
-            ${ICON.arrow.replace('<svg', '<svg class="arrow"')}
-          </button>`).join('')}
-      </div>
-      <div class="other-accounts">
-        <label class="field"><span>Other sample accounts</span><select id="otherUser">${groups}</select></label>
-        <button class="btn primary" data-act="login-other">Sign in ${ICON.arrow}</button>
-      </div>
-      <p class="proto-note">${ICON.info.replace('<svg', '<svg width="18" height="18" style="flex:none"')}<span>Prototype: no passwords, and every person and business is fictional sample data. Production would use university sign-in for students and faculty, and an emailed link for business owners.</span></p>
+    <section class="si-main">
+      <form class="si-card" id="signForm" autocomplete="off">
+        <h2>Sign in</h2>
+        <p class="si-sub">Choose who you are, then find your name.</p>
+        ${note ? `<div class="si-note ${note.tone}" role="status">${note.tone === 'ok' ? ICON.check : ICON.info}<span>${esc(note.text)}</span></div>` : ''}
+        <fieldset class="si-step">
+          <legend><span>1</span>I am a</legend>
+          <div class="si-seg" role="radiogroup">
+            ${Object.entries(SIGN).map(([k, v]) => `<label class="${k === role ? 'on' : ''}"><input type="radio" name="signRole" value="${k}" ${k === role ? 'checked' : ''}>${SI[v.icon]}<span>${v.label}</span></label>`).join('')}
+          </div>
+        </fieldset>
+        <fieldset class="si-step">
+          <legend><span>2</span>Find your name</legend>
+          <label class="si-search">${ICON.search}<span class="sr">${esc(SIGN[role].find)}</span><input id="signQ" type="search" placeholder="${esc(SIGN[role].find)}" value="${esc(S.signQ)}"></label>
+          <div class="si-list" id="signList" role="listbox" aria-label="Accounts"></div>
+        </fieldset>
+        <button class="lb primary si-go" id="signGo" type="submit" disabled>${SI.user}<span>Choose your name above</span></button>
+        <p class="si-demo">${ICON.info}<span>Demo version: there are no passwords, and every person and business is made up. The real system would use your JAIN email login, and a one-time email link for family members.</span></p>
+      </form>
     </section>
   </div>`;
+  drawSignList();
 }
 
-function heroDiagram() {
-  return `
-  <svg class="hero-diagram" viewBox="0 0 520 300" role="img" aria-label="Student, faculty and business owner connected around one live project">
-    <g stroke="#3a424d" stroke-width="1" fill="none">
-      <circle cx="260" cy="160" r="118" stroke-dasharray="2 6"/>
-      <circle cx="260" cy="160" r="70"/>
-    </g>
-    <g stroke-width="2.2" fill="none">
-      <path class="flow" d="M260 46 V108" stroke="#2fc2c6"/>
-      <path class="flow" d="M108 236 L212 186" stroke="#8ea1ff"/>
-      <path class="flow" d="M412 236 L308 186" stroke="#ff9a5c"/>
-    </g>
-    <rect x="200" y="120" width="120" height="80" rx="3" fill="#ffc21a"/>
-    <text x="260" y="152" text-anchor="middle" font-family="Source Serif 4, Georgia, serif" font-weight="600" font-size="18" fill="#14171c">Live project</text>
-    <text x="260" y="176" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#14171c">PILOT · 3–4 WKS</text>
-    <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#8b95a1" letter-spacing=".06em">
-      <text x="272" y="80">EVIDENCE</text>
-      <text x="96" y="196">70 MARKS</text>
-      <text x="368" y="196">30 MARKS</text>
-    </g>
-    <g font-family="IBM Plex Mono, monospace" font-weight="600" font-size="13" text-anchor="middle">
-      <g class="node" style="animation-delay:.1s"><rect x="230" y="14" width="60" height="32" rx="3" fill="#0d7f82"/><text x="260" y="35" fill="#fff">STU</text></g>
-      <g class="node" style="animation-delay:.25s"><rect x="64" y="228" width="60" height="32" rx="3" fill="#2b4cf2"/><text x="94" y="249" fill="#fff">FAC</text></g>
-      <g class="node" style="animation-delay:.4s"><rect x="396" y="228" width="60" height="32" rx="3" fill="#e0560e"/><text x="426" y="249" fill="#fff">OWN</text></g>
-    </g>
-    <g font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#c9d0d7" text-anchor="middle">
-      <text x="94" y="282">Faculty mentor</text><text x="426" y="282">Business owner</text>
-    </g>
-  </svg>`;
+function signMatches() {
+  const q = S.signQ.trim().toLowerCase();
+  return (S.signUsers || []).filter(u => u.role === S.signRole && (!q || (u.name + ' ' + (u.title || '')).toLowerCase().includes(q)));
 }
+function drawSignList() {
+  const list = document.getElementById('signList'), go = document.getElementById('signGo');
+  if (!list) return;
+  const shown = signMatches();
+  if (S.signPick && !shown.some(u => u.id === S.signPick)) S.signPick = null;
+  list.innerHTML = shown.length ? shown.map(u => `
+    <button type="button" role="option" class="si-acct ${u.id === S.signPick ? 'on' : ''}" aria-selected="${u.id === S.signPick}" data-pick="${u.id}">
+      ${avatar(u.name, u.role)}<span><b>${esc(u.name)}</b><small>${esc(u.title || ROLE[u.role])}</small></span><i>${ICON.check}</i>
+    </button>`).join('')
+    : `<p class="si-empty">No ${esc(SIGN[S.signRole].label.toLowerCase())} matches “${esc(S.signQ)}”.</p>`;
+  const u = (S.signUsers || []).find(x => x.id === S.signPick);
+  go.disabled = !u;
+  go.innerHTML = u ? `${SI.in}<span>Sign in as ${esc(u.name)}</span>` : `${SI.user}<span>Choose your name above</span>`;
+}
+app.addEventListener('input', (e) => {
+  if (e.target.id === 'signQ') { S.signQ = e.target.value; drawSignList(); }
+});
+app.addEventListener('change', (e) => {
+  if (e.target.name === 'signRole') {
+    S.signRole = e.target.value; S.signQ = ''; S.signPick = null;
+    animate = false; renderLogin().then(() => document.querySelector('input[name=signRole]:checked')?.focus());
+  }
+});
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pick]');
+  if (!b) return;
+  S.signPick = Number(b.dataset.pick);
+  drawSignList();
+  if (e.detail === 2) document.getElementById('signGo')?.click(); // double-click signs in
+});
+app.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'signQ' || e.key !== 'Enter') return;
+  e.preventDefault();
+  const m = signMatches();
+  if (m.length === 1) { S.signPick = m[0].id; drawSignList(); document.getElementById('signGo').click(); }
+  else if (m.length) { S.signPick = m[0].id; drawSignList(); }
+});
+app.addEventListener('submit', (e) => {
+  if (e.target.id !== 'signForm') return;
+  e.preventDefault();
+  if (S.signPick) login(S.signPick, document.getElementById('signGo'));
+});
+
+// ---------------------------------------------------------------- account menu
+// Every design's name button opens the same menu: who you are, switch, sign out.
+function openAccount(btn) {
+  const me = S.me;
+  if (!me) return;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect();
+  const w = Math.min(300, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+  const below = r.bottom + 8 + 280 < window.innerHeight;
+  const pos = below ? `top:${r.bottom + 8}px` : `bottom:${window.innerHeight - r.top + 8}px`;
+  const mine = me.role === 'student' ? S.students[0] : null;
+  const sub = me.role === 'student' ? (mine ? `${mine.roll_no} · ${mine.business_name}` : 'Student')
+    : me.role === 'faculty' ? `${S.students.length} student${S.students.length === 1 ? '' : 's'}`
+    : S.students.map(s => s.business_name).join(', ');
+  overlay.innerHTML = `<div class="acct-scrim" data-close="1"></div>
+    <div class="acct-pop lite" role="menu" aria-label="Your account" style="left:${left}px;width:${w}px;${pos}">
+      <div class="acct-me">${avatar(me.name, me.role, 'lg')}<span><b>${esc(me.name)}</b><small>${esc(SIGN[me.role].label)}</small><small>${esc(sub)}</small></span></div>
+      <button role="menuitem" data-acct="switch">${SI.swap}<span>Switch account</span></button>
+      <button role="menuitem" class="danger" data-acct="out">${SI.out}<span>Sign out</span></button>
+    </div>`;
+  const close = () => { overlay.innerHTML = ''; document.removeEventListener('keydown', key); btn.removeAttribute('aria-expanded'); btn.focus(); };
+  const key = (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const items = [...overlay.querySelectorAll('[role=menuitem]')], i = items.indexOf(document.activeElement);
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus(); e.preventDefault();
+    }
+  };
+  document.addEventListener('keydown', key);
+  overlay.querySelector('[role=menuitem]').focus();
+  overlay.onclick = async (e) => {
+    if (e.target.dataset.close) return close();
+    const a = e.target.closest('[data-acct]')?.dataset.acct;
+    if (!a) return;
+    overlay.innerHTML = ''; document.removeEventListener('keydown', key); btn.removeAttribute('aria-expanded');
+    if (a === 'switch') return logout({ note: { tone: 'info', text: 'Signed out of ' + me.name + '. Choose the account to switch to.' } });
+    const ok = await confirmDialog({ label: 'Sign out', title: `Sign out, ${firstNameOf(me.name)}?`, body: 'Your work is saved. You can sign in again any time.', ok: 'Sign out', tone: 'primary' });
+    if (ok) logout({ note: { tone: 'ok', text: `You have signed out. See you soon, ${firstNameOf(me.name)}.` } });
+  };
+}
+const firstNameOf = (n) => String(n || '').replace(/^(Dr\.|Prof\.)\s*/, '').split(/\s+/)[0];
 
 // ---------------------------------------------------------------- shell
 function renderShell(body, r) {
@@ -396,7 +468,7 @@ function renderShell(body, r) {
       </div>
       <div class="who">
         <div class="row">${avatar(me.name, me.role)}<div><strong>${esc(me.name)}</strong><span>${esc(ROLE[me.role])}</span></div></div>
-        <button class="btn sm" data-act="logout">Switch account</button>
+        <button class="btn sm" data-act="acct" aria-haspopup="menu">Account</button>
       </div>
     </aside>
     <div class="main">
@@ -1137,6 +1209,7 @@ function renderGuide() {
 // ---------------------------------------------------------------- actions
 async function mutate(method, url, body, okMsg, btn) {
   btn?.classList.add('busy');
+  if (btn) btn.disabled = true;
   try {
     const [res] = await Promise.all([api(method, url, body), sleep(250)]); // brief, visible feedback
     S.detail = res;
@@ -1148,7 +1221,7 @@ async function mutate(method, url, body, okMsg, btn) {
   } catch (e) {
     btn?.classList.remove('busy');
     toast(e.message, 'err');
-    if (e.status === 401) { S.me = null; animate = true; render(); }
+    if (e.status === 401) { S.me = null; S.signNote = { tone: 'info', text: 'Your session ended. Please sign in again.' }; animate = true; render(); }
     return false;
   }
 }
@@ -1164,17 +1237,20 @@ async function login(uid, btn) {
     animate = true;
     history.replaceState(null, '', location.pathname);
     go(homeHash());
-  } catch (e) { btn?.classList.remove('busy'); toast(e.message, 'err'); }
+  } catch (e) { btn?.classList.remove('busy'); if (btn) btn.disabled = false; toast(e.message, 'err'); }
 }
 
-async function logout() {
-  await api('POST', '/api/logout').catch(() => {});
-  const name = S.me?.name;
-  S.me = null; S.detail = null; S.students = []; S.bellOpen = false;
+async function logout(opts = {}) {
+  const hide = showLoader('Signing out');
+  await Promise.all([api('POST', '/api/logout').catch(() => {}), sleep(450)]);
+  if (S.me) S.signRole = S.me.role;
+  S.me = null; S.detail = null; S.students = []; S.bellOpen = false; S.navOpen = false;
+  S.signQ = ''; S.signPick = null; S.signNote = opts.note ?? null; S.signUsers = null;
   history.replaceState(null, '', location.pathname);
   animate = true;
   await render();
-  if (name) toast(`Signed out ${name}`, 'info');
+  window.scrollTo(0, 0);
+  hide();
 }
 
 // Ripple on press, for every button-like control.
@@ -1214,8 +1290,8 @@ app.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'login') return login(el.dataset.uid, el);
-  if (act === 'login-other') return login(document.getElementById('otherUser').value, el);
   if (act === 'logout') return logout();
+  if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
   if (act === 'bell') { e.stopPropagation(); S.bellOpen = !S.bellOpen; animate = false; return render(); }
   if (act === 'toggle-nav') { S.navOpen = !S.navOpen; document.querySelector('.shell').classList.toggle('nav-open', S.navOpen); return; }
@@ -1626,7 +1702,7 @@ function ring(done, total, size = 88, label = 'steps') {
 function jTop(d) {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
 }
 function jTabs(id, tab, list, cls = '') {
   return `<nav class="jtabs ${cls}">${list.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${tab === k ? 'on' : ''}">${ic || ''}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>`;
@@ -1732,7 +1808,7 @@ function jPortal(d, tab) {
   return `<div class="lite jn portal">
     <aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
       <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
-      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="logout" title="Switch account" aria-label="Switch account">${ICON.arrow}</button></div>
+      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
     </aside>
     <main class="jmain jan">${main}</main></div>`;
 }
@@ -1830,7 +1906,7 @@ function jGuide(d, tab) {
   const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
-    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
   if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : lMarks(d)}</main></div>`;
 
   const state = cur ? stageState(cur, d) : 'done';
@@ -2048,7 +2124,7 @@ const roleWord = () => S.me.role === 'faculty' ? 'Faculty mentor' : 'Family memb
 function sTop() {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
     <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 const backLink = () => S.students.length > 1 ? `<a class="jback" href="#/students">${ICON.arrow}All students</a>` : '';
 const sTabList = (d) => [['overview', 'My jobs', JI.path], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
@@ -2104,7 +2180,7 @@ function sSide(d, t) {
   return `<aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
     <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
     ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
-    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="logout" title="Switch account" aria-label="Switch account">${ICON.arrow}</button></div></aside>`;
+    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
 }
 function sPortalHome() {
   const all = S.students, tasks = sTasks(), fac = S.me.role === 'faculty';
@@ -2224,7 +2300,7 @@ function sGuideHead(d, t) {
   return `<header class="jgh">${JLOGO}<span class="jdiv"></span>
     <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
     ${d ? jTabs(d.student.id, t, [['overview', 'Guide', JI.spark], ...sTabList(d).slice(1)], 'light') : ''}
-    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+    <button class="jacct" data-act="acct" aria-haspopup="menu" title="Your account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
 }
 function chatThread(intro, reply) {
   const list = [...intro.map(html => ({ html })), ...S.gLog], lastAt = {};
@@ -2319,6 +2395,7 @@ function showLoader(label) {
 // The floating switch, on every screen.
 function renderDesignSwitch() {
   let el = document.getElementById('designSwitch');
+  if (!S.me) { el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'designSwitch'; document.body.appendChild(el); }
   el.className = 'dswitch';
   el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k === 'c' ? 'Classic' : 'Design ' + k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k === 'c' ? 'C' : k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>`;

@@ -1367,3 +1367,116 @@ a.jtr:hover { background: var(--jpanel); }
 @media (max-width: 760px) { .jside .jside-l, .jside nav.jside-s { display: none; } }
 @media (max-width: 480px) { .jtabs a:not(.on) > span { display: none; } .jtabs a:not(.on) > svg { display: block !important; } .jtabs { flex-wrap: nowrap; } }
 @media (max-width: 480px) { .jgh:has(.jtabs a:nth-child(4)) .jbot > span { display: none; } }
+
+/* ===================================================================
+   Sign in, account menu and sign out (JAIN colours, every design)
+   =================================================================== */
+.signin { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); padding: 0; background: var(--jbg); }
+.si-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 40px; padding: 48px clamp(28px, 5vw, 72px);
+  color: #fff; background: radial-gradient(120% 80% at 100% 0%, #1b5fbf 0%, transparent 55%), linear-gradient(160deg, var(--jb) 0%, var(--jn) 70%); }
+.si-hero::before, .si-hero::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+.si-hero::before { width: 520px; height: 520px; right: -180px; bottom: -200px; border: 70px solid rgba(255, 255, 255, .04); }
+.si-hero::after { width: 260px; height: 260px; right: -60px; top: -60px; background: radial-gradient(circle, rgba(244, 122, 16, .35), transparent 70%); }
+.si-logo { width: 190px; height: auto; position: relative; }
+.si-copy { position: relative; max-width: 520px; margin-top: auto; }
+.si-eyebrow { display: inline-block; font: 600 12px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--jy);
+  padding: 8px 12px; border-radius: 999px; background: rgba(255, 210, 2, .1); border: 1px solid rgba(255, 210, 2, .3); }
+.signin .si-copy h1 { color: #fff; font: 700 clamp(30px, 3.6vw, 44px)/1.15 'Poppins', var(--sans); margin: 18px 0 14px; letter-spacing: -.02em; }
+.si-copy p { color: #c9d6ef; font-size: 17px; margin: 0; }
+.si-roles { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 520px; }
+.si-roles li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); }
+.si-roles svg { width: 20px; height: 20px; margin-top: 2px; color: var(--jo2); }
+.si-roles span { display: flex; flex-direction: column; }
+.si-roles b { font-size: 15px; }
+.signin .si-roles small { color: #b7c6e4; font-size: 14px; line-height: 1.45; }
+.si-foot { position: relative; margin: auto 0 0; color: #8fa5cf; font-size: 13px; }
+
+.si-main { display: grid; place-items: center; padding: 40px 20px; }
+.si-card { width: min(480px, 100%); background: #fff; border: 1px solid var(--jline); border-radius: 22px; padding: 34px 32px 26px;
+  box-shadow: 0 1px 2px rgba(10, 36, 87, .05), 0 30px 60px -36px rgba(10, 36, 87, .45); animation: jUp .6s var(--ease2) both; }
+.signin .si-card h2 { font: 700 28px/1.2 'Poppins', var(--sans); margin: 0; color: var(--jn); }
+.si-sub { margin: 4px 0 20px; color: var(--jmute); }
+.si-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; margin: 0 0 18px; font-size: 14px; line-height: 1.45; animation: jUp .4s var(--ease2) both; }
+.si-note svg { width: 18px; height: 18px; margin-top: 1px; }
+.si-note.ok { background: #e9f7ef; color: #0f6b3a; border: 1px solid #bfe5cf; }
+.si-note.info { background: var(--jsoft); color: var(--jb); border: 1px solid #c9d9f2; }
+.si-step { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+.si-step legend { display: flex; align-items: center; gap: 8px; padding: 0; margin-bottom: 10px; font-weight: 600; font-size: 14px; color: var(--jink); }
+.si-step legend span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--jn); color: #fff; font-size: 12px; }
+.si-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.si-seg label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px; text-align: center;
+  border: 1.5px solid var(--jline); border-radius: 14px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--jmute); line-height: 1.25;
+  transition: border-color .2s, background .2s, color .2s, box-shadow .2s; }
+.si-seg label:hover { border-color: #b9c8e2; color: var(--jink); }
+.si-seg label.on { border-color: var(--jo); background: #fff6ec; color: var(--jn); box-shadow: 0 0 0 3px rgba(244, 122, 16, .12); }
+.si-seg label svg { width: 20px; height: 20px; }
+.si-seg label.on svg { color: var(--jo); }
+.si-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.si-seg label:has(input:focus-visible) { outline: 2px solid var(--jr); outline-offset: 2px; }
+.si-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1.5px solid var(--jline); border-radius: 12px; transition: border-color .2s, box-shadow .2s; }
+.si-search:focus-within { border-color: var(--jr); box-shadow: 0 0 0 3px rgba(21, 101, 192, .12); }
+.si-search svg { width: 18px; height: 18px; color: var(--jmute); }
+.si-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15px; color: var(--jink); }
+.si-list { margin-top: 8px; max-height: 236px; overflow: auto; display: grid; gap: 4px; padding: 2px; }
+.si-acct { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; text-align: left; border: 1.5px solid transparent; border-radius: 12px;
+  background: none; cursor: pointer; font: inherit; color: var(--jink); transition: background .15s, border-color .15s; }
+.si-acct:hover { background: var(--jpanel); }
+.si-acct.on { background: #eef4ff; border-color: var(--jr); }
+.si-acct:focus-visible { outline: 2px solid var(--jr); outline-offset: 1px; }
+.si-acct > span:not(.av) { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+.si-acct b { font-size: 15px; font-weight: 600; }
+.si-acct small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-acct .av { width: 36px; height: 36px; border-radius: 50%; font-size: 12px; }
+.si-acct i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--jline); color: transparent; flex: none; }
+.si-acct i svg { width: 12px; height: 12px; }
+.si-acct.on i { background: var(--jr); border-color: var(--jr); color: #fff; }
+.si-empty { margin: 8px 0 0; padding: 18px; text-align: center; color: var(--jmute); font-size: 14px; background: var(--jpanel); border-radius: 12px; }
+.si-go { width: 100%; min-height: 50px; font-size: 16px; margin-top: 4px; }
+.signin .si-go:disabled, .signin .si-go:disabled:hover { background: var(--jline2); border-color: var(--jline); color: var(--jmute); box-shadow: none; cursor: not-allowed; }
+.si-go span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-go.busy span::after { content: '…'; }
+.si-demo { display: flex; gap: 8px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--jline2); color: var(--jmute); font-size: 12.5px; line-height: 1.5; }
+.si-demo svg { width: 16px; height: 16px; margin-top: 2px; }
+
+@media (max-width: 900px) {
+  .signin { grid-template-columns: 1fr; }
+  .si-hero { gap: 18px; padding: 22px 22px 26px; }
+  .si-hero::after, .si-roles, .si-foot { display: none; }
+  .si-logo { width: 150px; }
+  .si-copy { margin: 0; }
+  .signin .si-copy h1 { font-size: 26px; margin: 12px 0 6px; }
+  .si-copy p { font-size: 15px; }
+  .si-main { padding: 0 14px 28px; margin-top: -10px; place-items: start center; }
+  .si-card { padding: 26px 20px 20px; border-radius: 18px; }
+}
+@media (max-width: 380px) { .si-seg label { font-size: 12px; padding: 12px 4px 10px; } }
+
+/* Account menu */
+.jacct::after { content: ''; width: 7px; height: 7px; margin: -3px 2px 0 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .55; }
+.jacct[aria-expanded="true"] { border-color: var(--jr); }
+.acct-scrim { position: fixed; inset: 0; z-index: 95; }
+.acct-pop { position: fixed; z-index: 96; min-height: 0; padding: 8px; background: #fff; border: 1px solid var(--jline); border-radius: 16px;
+  box-shadow: 0 24px 48px -20px rgba(10, 36, 87, .45); animation: jUp .22s var(--ease2) both; }
+.acct-me { display: flex; gap: 12px; align-items: center; padding: 10px 10px 12px; }
+.acct-me .av { width: 44px; height: 44px; border-radius: 50%; font-size: 14px; }
+.acct-me > span:not(.av) { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.acct-me b { font-size: 15px; color: var(--jn); }
+.acct-me small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-pop button { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none;
+  font: inherit; font-size: 15px; color: var(--jink); cursor: pointer; text-align: left; }
+.acct-pop button:hover, .acct-pop button:focus-visible { background: var(--jsoft); outline: 0; }
+.acct-pop button svg { width: 18px; height: 18px; color: var(--jmute); }
+.acct-pop button.danger { color: #b42318; border-top: 1px solid var(--jline2); border-radius: 0 0 10px 10px; margin-top: 4px; }
+.acct-pop button.danger svg { color: #b42318; }
+.acct-pop button.danger:hover, .acct-pop button.danger:focus-visible { background: #fdeceb; }
+
+/* Confirm dialog in JAIN look whenever a JAIN screen is showing */
+body.lite-on .scrim { background: rgba(10, 36, 87, .45); }
+body.lite-on .dialog { border-radius: 20px; border: 0; background: #fff; box-shadow: 0 40px 80px -30px rgba(10, 36, 87, .6); font-family: var(--sans); }
+body.lite-on .dialog .dh { padding: 26px 26px 4px; }
+body.lite-on .dialog .dh .label { font: 600 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: #f47a10; }
+body.lite-on .dialog .dh h2, body.lite-on .dialog .dh h3 { font: 700 22px/1.25 'Poppins', var(--sans); color: #0a2457; }
+body.lite-on .dialog .db { padding: 0 26px 22px; color: #5a6680; font-size: 15px; }
+body.lite-on .dialog .df { background: #f5f8fd; border-top: 1px solid #edf1f8; padding: 16px 26px; gap: 10px; }
+body.lite-on .dialog .btn { min-height: 42px; padding: 0 18px; border-radius: 12px; font: 600 15px var(--sans); text-transform: none; letter-spacing: 0; }
+body.lite-on .dialog .btn.primary { background: linear-gradient(180deg, #ff9a3c, #f47a10); border-color: #f47a10; color: #fff; }

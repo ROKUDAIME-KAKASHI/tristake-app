@@ -79,7 +79,9 @@ Faculty also get a flag when the owner's marks are much higher or lower than the
 
 ## Prototype limits
 
-- Sign-in is a "pick an account" screen with no passwords. A real system would use university
+- Sign-in: choose Student, Faculty mentor or Family member, find your name, sign in. No passwords.
+  Every design has the same account menu (your name, top right or bottom of the sidebar) with
+  Switch account and Sign out (asks first). A real system would use university
   sign-in for students and faculty, and an emailed link for business owners.
 - All people and businesses are fictional sample data.
 - The faculty view has a week selector so you can show how deadlines and overdue items change.
