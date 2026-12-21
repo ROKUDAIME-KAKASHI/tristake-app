@@ -237,6 +237,7 @@ function after() {
   document.querySelectorAll('.side nav a, .jside nav a').forEach(a => { if (!a.title) a.title = a.querySelector('span')?.textContent.trim() || ''; });
   renderDesignSwitch();
   histSync();
+  polishStudent();
   const run = animate;
   animate = false;
   document.querySelectorAll('[data-count]').forEach(el => {
@@ -256,7 +257,7 @@ function after() {
   });
   moveInk();
   document.querySelectorAll('.slider input[type=range], input.lslide').forEach(fillSlider);
-  if (run) reveal();
+  if (run) { reveal(); document.body.classList.add('enter'); clearTimeout(after.t); after.t = setTimeout(() => document.body.classList.remove('enter'), 1400); }
   if (S.me && !tourOn && !localStorage.getItem(TOUR_KEY())) setTimeout(() => startTour(), REDUCED.matches ? 300 : 900);
   if (S.kitOpen) { S.kitOpen = null; setTimeout(() => document.querySelector('.lkit[open]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
 }
@@ -1735,6 +1736,43 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
+// ----- Student polish: moving light border on the current step, spotlight cards, sliding tab pill.
+const BEAM_SEL = ['.jstop.cur .jstopc', 'section.jnext', '.jcolb.todo .jcards > .jcard:first-child', '.jchip.hot', 'section.next'];
+let lastPill = null;
+function polishStudent() {
+  const stu = S.me && S.me.role === 'student';
+  document.body.classList.toggle('stu-polish', !!(S.me && S.me.role === 'student'));
+  if (!stu) return;
+  BEAM_SEL.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('beam')));
+  // Sliding pill: starts where the last active tab was, glides to the new one.
+  const bar = document.querySelector('.jtabs');
+  const on = bar && bar.querySelector('a.on');
+  if (bar && on) {
+    bar.classList.add('pilled');
+    const pill = document.createElement('span');
+    pill.className = 'jpill'; pill.setAttribute('aria-hidden', 'true');
+    bar.prepend(pill);
+    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    const from = lastPill && lastPill.key === bar.className ? lastPill : to;
+    pill.style.transition = 'none';
+    pill.style.transform = `translateX(${from.x}px)`; pill.style.width = from.w + 'px';
+    pill.getBoundingClientRect();
+    pill.style.transition = '';
+    pill.style.transform = `translateX(${to.x}px)`; pill.style.width = to.w + 'px';
+    lastPill = { ...to, key: bar.className };
+  }
+}
+// Spotlight that follows the pointer on cards (desktop only).
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || !document.body.classList.contains('stu-polish')) return;
+  const c = e.target.closest && e.target.closest('.lite .lcard, .jstopc, .jcard, .jrow');
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  c.classList.add('spot');
+}, { passive: true });
+
 // ----- Back / forward inside the app (works with the browser's own buttons and Alt+Left / Alt+Right too).
 JI.back = I('<path d="M15 18l-6-6 6-6"/>');
 JI.fwd = I('<path d="M9 18l6-6-6-6"/>');

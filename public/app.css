@@ -1740,8 +1740,8 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .jbell svg, .jbell-s svg, .cbell svg { width: 18px; height: 18px; }
 .jbell b, .jbell-s b, .cbell b { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f47a10; color: #fff;
   font: 700 11px/18px 'Poppins', sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
-.jbell:has(b) svg { animation: jRing 3.4s ease-in-out 1s infinite; transform-origin: 50% 10%; }
-@keyframes jRing { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(14deg); } 93% { transform: rotate(-12deg); } 96% { transform: rotate(6deg); } }
+.jbell:has(b) svg { animation: jBellRing 3.4s ease-in-out 1s infinite; transform-origin: 50% 10%; }
+@keyframes jBellRing { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(14deg); } 93% { transform: rotate(-12deg); } 96% { transform: rotate(6deg); } }
 .jbell-s { position: relative; }
 .jbell-s b { box-shadow: 0 0 0 2px #0a2457; }
 .cbell { position: relative; display: inline-grid; place-items: center; width: 34px; padding: 0 !important; margin-right: 6px; }
@@ -1780,7 +1780,7 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .nudge-ban { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 16px; border-radius: 16px; color: #fff;
   background: radial-gradient(120% 140% at 0% 0%, #1d4f9e 0%, #0a2457 60%); box-shadow: 0 16px 34px -22px rgba(10, 36, 87, .9); animation: jPop2 .35s ease-out; }
 .nudge-ban > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #ffd202; color: #0a2457; }
-.nudge-ban > i svg { width: 20px; height: 20px; animation: jRing 3.4s ease-in-out .6s infinite; transform-origin: 50% 10%; }
+.nudge-ban > i svg { width: 20px; height: 20px; animation: jBellRing 3.4s ease-in-out .6s infinite; transform-origin: 50% 10%; }
 .nudge-ban > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .nudge-ban small { color: #ffd202; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; }
 .nudge-ban b { font-weight: 500; font-size: 15px; line-height: 1.5; }
@@ -1809,3 +1809,53 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .jhist-c button { width: 28px; height: 28px; }
 .jgh .jhist { margin-left: 0; }
 @media (max-width: 560px) { .jhist button { width: 30px; height: 30px; } .jtop .jwk, .jtop .jtitle { display: none; } }
+
+/* ===================================================================
+   Student polish (Magic UI-style patterns, rebuilt in plain CSS)
+   =================================================================== */
+/* Border beam: a light that runs around the current step. */
+@property --bb { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.stu-polish .beam { position: relative; }
+.stu-polish .beam::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from var(--bb), transparent 0deg 250deg, rgba(255, 210, 2, .0) 260deg, #ffd202 300deg, #f47a10 335deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: bbSpin 4.5s linear infinite; }
+.stu-polish .jchip.hot.beam::after { padding: 2px; background: conic-gradient(from var(--bb), transparent 0deg 240deg, #fff 310deg, #ffd202 340deg, transparent 360deg); }
+@keyframes bbSpin { to { --bb: 360deg; } }
+
+/* Spotlight that follows the pointer. */
+.stu-polish .spot:not(.jnext):not(.next) { background-image: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .075), transparent 60%); }
+.stu-polish .jnext.spot { background: radial-gradient(380px circle at var(--mx) var(--my), rgba(244, 122, 16, .10), transparent 60%), linear-gradient(135deg, #fff 55%, #fff4e8); }
+
+/* Blur-fade: page sections settle in one after another. */
+@keyframes jBlurIn { from { opacity: 0; filter: blur(8px); transform: translateY(10px); } to { opacity: 1; filter: none; transform: none; } }
+.stu-polish.enter main > *, .stu-polish.enter .jpath > li, .stu-polish.enter .jcolb, .stu-polish.enter .jstats > * { animation: jBlurIn .6s cubic-bezier(.2, .8, .2, 1) both; }
+.stu-polish.enter main > *:nth-child(2), .stu-polish.enter .jpath > li:nth-child(2), .stu-polish.enter .jcolb:nth-child(2), .stu-polish.enter .jstats > :nth-child(2) { animation-delay: .07s; }
+.stu-polish.enter main > *:nth-child(3), .stu-polish.enter .jpath > li:nth-child(3), .stu-polish.enter .jcolb:nth-child(3), .stu-polish.enter .jstats > :nth-child(3) { animation-delay: .14s; }
+.stu-polish.enter main > *:nth-child(4), .stu-polish.enter .jpath > li:nth-child(4), .stu-polish.enter .jstats > :nth-child(4) { animation-delay: .21s; }
+.stu-polish.enter main > *:nth-child(n+5) { animation-delay: .28s; }
+
+/* Ticks draw themselves when a page opens. */
+.stu-polish.enter .lcheck.on svg { animation: pop .45s cubic-bezier(.2, .8, .2, 1) .25s both; }
+
+/* Shimmering name of the next step in the hero. */
+@keyframes jGrad { to { background-position: 200% 0; } }
+.stu-polish .jhero p b { background: linear-gradient(90deg, #ffd202, #ffb347, #fff3b0, #ffd202); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: jGrad 5s linear infinite; }
+
+/* Sliding pill under the active tab. */
+.jtabs.pilled { position: relative; }
+.jtabs.pilled > a { position: relative; z-index: 1; }
+.jtabs.pilled > a.on { background: transparent; box-shadow: none; }
+.jpill { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 10px; background: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .5); z-index: 0;
+  transition: transform .5s cubic-bezier(.2, .9, .2, 1.05), width .5s cubic-bezier(.2, .9, .2, 1.05); }
+.jtabs.light .jpill { box-shadow: 0 1px 4px rgba(10, 36, 87, .15); }
+
+/* Buttons press in. */
+.stu-polish .lb:active:not(:disabled), .stu-polish .jchip:active { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stu-polish .beam::after { animation: none; background: linear-gradient(135deg, #ffd202, #f47a10); opacity: .9; }
+  .stu-polish.enter main > *, .stu-polish.enter .jpath > li, .stu-polish.enter .jcolb, .stu-polish.enter .jstats > *, .stu-polish.enter .lcheck.on svg { animation: none; }
+  .stu-polish .jhero p b { animation: none; }
+  .jpill { transition: none; }
+}
