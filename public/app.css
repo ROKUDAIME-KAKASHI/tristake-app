@@ -1747,12 +1747,12 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .cbell { position: relative; display: inline-grid; place-items: center; width: 34px; padding: 0 !important; margin-right: 6px; }
 .jgh .jbell { margin-left: 0; }
 
-.bell-pop { position: fixed; z-index: 81; background: #fff; border-radius: 18px; overflow: hidden; color: #12203d;
+.bell-pop { position: fixed; z-index: 96; min-height: 0; padding: 0 !important; display: flex; flex-direction: column; background: #fff; border-radius: 18px; overflow: hidden; color: #12203d;
   box-shadow: 0 30px 60px -22px rgba(10, 36, 87, .5), 0 0 0 1px rgba(10, 36, 87, .08); animation: jPop2 .22s ease-out; font-family: 'IBM Plex Sans', sans-serif; }
 .bell-pop header { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 18px 12px; background: linear-gradient(135deg, #0a2457, #0d3b85); color: #fff; }
 .bell-pop header b { font: 600 16px 'Poppins', sans-serif; }
 .bell-pop header small { color: #ffd202; font-size: 12.5px; font-weight: 500; }
-.bell-pop ul { list-style: none; margin: 0; padding: 8px; max-height: min(60vh, 420px); overflow: auto; display: grid; gap: 4px; }
+.bell-pop ul { list-style: none; margin: 0; padding: 8px; flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: 4px; }
 .rm { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding-right: 8px; transition: background .15s; }
 .rm:hover { background: #f5f8fd; }
 .rm > a, .rm > div { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; padding: 10px; color: inherit; text-decoration: none; }
@@ -1791,3 +1791,21 @@ a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jta
 .dialog .df .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
 @media (max-width: 560px) { .nudge-ban { flex-wrap: wrap; } .nudge-ban .lb { width: 100%; justify-content: center; } .jacct span { display: none; } .jacct { padding-right: 3px; } }
 @media (prefers-reduced-motion: reduce) { .jbell svg, .nudge-ban > i svg { animation: none !important; } }
+
+/* ===================================================================
+   Back / forward buttons
+   =================================================================== */
+.jhist { display: inline-flex; align-items: center; gap: 2px; padding: 3px; margin-left: auto; flex: none; border: 1px solid var(--jline, #dbe3f0); border-radius: 999px; background: #fff; }
+.jhist button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: #0a2457; display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+.jhist button:hover:not(:disabled) { background: #fff1e3; color: #e0650e; }
+.jhist button:active:not(:disabled) { transform: scale(.9); }
+.jhist button:disabled { color: #c3cbd8; cursor: default; }
+.jhist button svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.jhist + .jbell { margin-left: 8px; }
+.jhist-s { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .18); margin-left: 0; }
+.jhist-s button { color: #fff; width: 28px; height: 28px; }
+.jhist-s button:disabled { color: rgba(255, 255, 255, .3); }
+.jhist-c { margin: 0 6px 0 0; vertical-align: middle; }
+.jhist-c button { width: 28px; height: 28px; }
+.jgh .jhist { margin-left: 0; }
+@media (max-width: 560px) { .jhist button { width: 30px; height: 30px; } .jtop .jwk, .jtop .jtitle { display: none; } }
