@@ -254,6 +254,53 @@ function after() {
   });
   moveInk();
   document.querySelectorAll('.slider input[type=range], input.lslide').forEach(fillSlider);
+  if (run) reveal();
+}
+
+// Cards below the fold rise in as they scroll into view.
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+let revealObs;
+function reveal() {
+  if (REDUCED.matches || !('IntersectionObserver' in window)) return;
+  revealObs?.disconnect();
+  revealObs = new IntersectionObserver((list) => list.forEach(en => {
+    if (!en.isIntersecting) return;
+    en.target.classList.add('in');
+    revealObs.unobserve(en.target);
+    en.target.addEventListener('transitionend', () => en.target.classList.remove('rv', 'in'), { once: true });
+  }), { rootMargin: '0px 0px -40px 0px' });
+  const fold = window.innerHeight;
+  let i = 0, lastTop = -1;
+  document.querySelectorAll('#app .lcard, #app .jstat, #app .jcard, #app .jstu, #app .panel, #app .kpis, #app .jcol, #app section.jsec').forEach(el => {
+    if (el.closest('.rv') || el.closest('.jdrawer')) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < fold - 20) return;
+    if (Math.abs(top - lastTop) > 4) i = 0;
+    lastTop = top;
+    el.style.setProperty('--rd', `${Math.min(i++, 4) * 70}ms`);
+    el.classList.add('rv');
+    revealObs.observe(el);
+  });
+}
+
+// A short celebration when someone finishes a step.
+function celebrate(title, sub, full = !REDUCED.matches) {
+  const burst = document.createElement('div');
+  burst.className = 'burst';
+  const cx = window.innerWidth / 2, cy = window.innerHeight * .3;
+  const colours = ['#f47a10', '#ffd202', '#1565c0', '#0a2457', '#22a565', '#ff9a3c'];
+  burst.innerHTML = Array.from({ length: 46 }, (_, k) => {
+    const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+    return `<i style="left:${cx}px;top:${cy}px;background:${colours[k % colours.length]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d + 160}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 120}ms"></i>`;
+  }).join('');
+  const cheer = document.createElement('div');
+  cheer.className = 'cheer';
+  cheer.setAttribute('aria-hidden', 'true');
+  cheer.innerHTML = `<span>${ICON.check}</span><b>${esc(title)}</b><small>${esc(sub)}</small>`;
+  if (!full) { burst.innerHTML = ''; cheer.classList.add('still'); }
+  document.body.append(burst, cheer);
+  setTimeout(() => cheer.classList.add('out'), 1700);
+  setTimeout(() => { burst.remove(); cheer.remove(); }, 2200);
 }
 function moveInk() {
   const tabs = document.querySelector('.tabs'), on = tabs?.querySelector('a.on'), ink = tabs?.querySelector('.ink');
@@ -1316,7 +1363,11 @@ app.addEventListener('click', async (e) => {
   if (act === 'complete') {
     const key = el.dataset.key;
     const note = document.getElementById(`note-${key}`)?.value || '';
-    return mutate('POST', `/api/students/${sid}/milestones/${key}`, { note }, `Done · ${milestone(key).title}`, el);
+    const ok = await mutate('POST', `/api/students/${sid}/milestones/${key}`, { note }, `Done · ${milestone(key).title}`, el);
+    if (ok) {
+      celebrate(S.me.role === 'student' ? 'Step done, well done!' : 'Done!', milestone(key).title);
+    }
+    return ok;
   }
   if (act === 'request-changes') {
     const ta = document.getElementById('note-f_scope');

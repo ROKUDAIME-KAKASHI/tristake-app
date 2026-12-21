@@ -1541,3 +1541,73 @@ body.lite-on .dialog .btn.primary { background: linear-gradient(180deg, #ff9a3c,
 }
 @media (max-width: 920px) { .side .jbrand .sidecol { display: none; } }
 @media (max-width: 760px) { .jside-top .sidecol { display: none; } .jside-top { margin: 0 4px 0 0; } .jside .jlogo, .jside-top .jlogo { height: 28px; } }
+
+/* ===================================================================
+   Background: soft JAIN glow + faint dot grid (every screen)
+   =================================================================== */
+body, body.lite-on {
+  background-color: #f3f6fb;
+  background-image:
+    radial-gradient(1000px 560px at 105% -8%, rgba(21, 101, 192, .13), transparent 62%),
+    radial-gradient(820px 520px at -8% 108%, rgba(244, 122, 16, .10), transparent 62%),
+    radial-gradient(600px 400px at 40% 45%, rgba(255, 210, 2, .05), transparent 70%),
+    radial-gradient(circle, rgba(10, 36, 87, .085) 1px, transparent 1.3px);
+  background-size: auto, auto, auto, 22px 22px;
+  background-attachment: fixed;
+}
+.signin { background: transparent; }
+.si-main { position: relative; }
+.si-main::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(rgba(10, 36, 87, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(10, 36, 87, .045) 1px, transparent 1px);
+  background-size: 44px 44px; -webkit-mask-image: radial-gradient(70% 60% at 50% 45%, #000, transparent); mask-image: radial-gradient(70% 60% at 50% 45%, #000, transparent); }
+.si-card { position: relative; }
+@media print { body, body.lite-on { background: #fff; } }
+
+/* ===================================================================
+   Motion: things move when they matter (respects reduced motion)
+   =================================================================== */
+@keyframes jFloat { from { transform: translate(0, 0); } to { transform: translate(-26px, 18px); } }
+@keyframes jSheen { 0% { transform: translateX(-120%) skewX(-18deg); } 60%, 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes jPulse { 0% { box-shadow: 0 0 0 0 rgba(244, 122, 16, .45); } 70% { box-shadow: 0 0 0 10px rgba(244, 122, 16, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 122, 16, 0); } }
+@keyframes jBurst { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+@keyframes jPop2 { 0% { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+
+/* Hero bands drift gently, like the sign-in page */
+.jhero::before, .jhero::after, .si-hero::before, .jbhead::after { animation: jFloat 14s ease-in-out infinite alternate; }
+.si-hero::after { animation: jFloat 9s ease-in-out infinite alternate-reverse; }
+
+/* Cards lift under the pointer */
+.lcard, .jstat, .jcard, .jtask, .jstu, .panel, .kpi { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s; }
+a.jcard:hover, button.jcard:hover, .jcard[data-jcard]:hover, a.jtask:hover, .jtask[href]:hover, a.jstu:hover, .jstat:hover {
+  transform: translateY(-3px); box-shadow: 0 2px 4px rgba(10, 36, 87, .05), 0 22px 40px -24px rgba(10, 36, 87, .55); }
+.panel:hover { box-shadow: 0 2px 4px rgba(10, 36, 87, .04), 0 22px 44px -30px rgba(10, 36, 87, .5); }
+
+/* Main orange buttons get a light sheen */
+.lb.primary, .btn.primary, .si-go:not(:disabled) { position: relative; overflow: hidden; isolation: isolate; }
+.lb.primary::after, .btn.primary::after, .si-go:not(:disabled)::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .35), transparent); animation: jSheen 4.5s ease-in-out infinite; }
+
+/* "Do this now" items pulse softly */
+.lchip.now, .jdot, .lite .jtask .jdot { animation: jPulse 2.2s ease-out infinite; }
+
+/* Cards further down the page rise in as you scroll to them */
+.rv { opacity: 0; transform: translateY(18px); }
+.rv.in { opacity: 1; transform: none; transition: opacity .6s var(--ease), transform .6s var(--ease); transition-delay: var(--rd, 0ms); }
+
+/* Celebration when a step is finished */
+.burst { position: fixed; z-index: 120; pointer-events: none; left: 0; top: 0; }
+.burst i { position: absolute; width: 8px; height: 12px; border-radius: 2px; animation: jBurst 1.1s cubic-bezier(.15, .7, .3, 1) forwards; }
+.cheer { position: fixed; z-index: 121; left: 50%; top: 22%; translate: -50% 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 22px 30px; border-radius: 22px; background: #fff; box-shadow: 0 40px 80px -30px rgba(10, 36, 87, .6); text-align: center; animation: jPop2 .5s var(--ease) both; transition: opacity .4s, translate .4s; }
+.cheer.out { opacity: 0; translate: -50% -12px; }
+.cheer b { font: 700 20px/1.2 'Poppins', var(--sans); color: #0a2457; }
+.cheer small { color: #5a6680; font-size: 14px; }
+.cheer span { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #22a565, #0f8a4a); color: #fff; }
+.cheer span svg { width: 26px; height: 26px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jhero::before, .jhero::after, .si-hero::before, .si-hero::after, .jbhead::after, .lchip.now, .jdot,
+  .lb.primary::after, .btn.primary::after, .si-go::after { animation: none !important; }
+  .rv { opacity: 1; transform: none; }
+  .burst { display: none; } .cheer, .cheer.still { animation: none; transition: opacity .2s; translate: -50% 0 !important; }
+}
