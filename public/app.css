@@ -1242,3 +1242,128 @@ body:has(.jdrawer) { overflow: hidden; }
 .jtabs b { flex: none; min-width: 18px; text-align: center; }
 .jbot b { white-space: nowrap; }
 .jstat::after { display: none; }
+
+/* =====================================================================
+   Faculty and family-member screens (designs 1–4)
+   ===================================================================== */
+a.jcard, a.jchip { text-decoration: none; }
+.jback { display: inline-flex; align-items: center; gap: 6px; color: #cfdcf3; text-decoration: none; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.jback svg { width: 16px; height: 16px; transform: rotate(180deg); }
+.jback:hover { color: #fff; }
+.jsec { margin: 8px 0 -4px; font-size: 18px; color: var(--jn); }
+.jproj2 { font-weight: 600; color: var(--jn); margin: 4px 0 0; }
+
+/* task rows */
+.jtasks { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.jtask { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--jline); border-left: 4px solid var(--jo); border-radius: 12px; background: #fff;
+  text-decoration: none; color: inherit; transition: transform .2s var(--ease2), box-shadow .2s, border-color .2s; }
+.jtask.bad { border-left-color: var(--bad); }
+.jtask:hover { transform: translateX(3px); box-shadow: 0 10px 22px -16px rgba(10, 36, 87, .55); border-color: #b9cbe8; }
+.jtask > span:nth-of-type(2) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.jtask b { font-weight: 600; color: var(--jink); }
+.jtask small { color: var(--jmute); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jtask > svg { width: 16px; height: 16px; color: var(--jmute); flex: none; }
+.lite .jtask .av { width: 36px; height: 36px; font-size: 12px; }
+
+/* student cards */
+.jstus { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.jstu { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 16px; background: #fff; border: 1px solid var(--jline); border-radius: 16px;
+  text-decoration: none; color: inherit; box-shadow: 0 1px 2px rgba(10, 36, 87, .05); transition: transform .22s var(--ease2), box-shadow .22s; }
+.jstu:hover { transform: translateY(-3px); box-shadow: 0 18px 30px -20px rgba(10, 36, 87, .5); }
+.lite .jstu .av { width: 36px; height: 36px; font-size: 12px; }
+.jstu-t { display: flex; flex-direction: column; min-width: 0; }
+.jstu-t b { color: var(--jink); }
+.jstu-t small { color: var(--jmute); font-size: 13px; }
+.jstu-p { grid-column: 1 / -1; font-size: 14px; color: var(--jink); margin-top: 8px; }
+.jstu-f { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.jstu-f small { color: var(--jmute); font-size: 12.5px; }
+.jdots4 { display: inline-flex; gap: 4px; }
+.jdots4 i { width: 22px; height: 8px; border-radius: 4px; background: var(--jline); }
+.jdots4 i.done { background: var(--good); } .jdots4 i.now { background: var(--jo); } .jdots4 i.bad { background: var(--bad); }
+
+/* proposal and submissions */
+.lprop { display: grid; grid-template-columns: 130px 1fr; gap: 8px 14px; margin: 0; padding: 14px 16px; background: var(--jpanel); border-radius: 12px; font-size: 14.5px; }
+.lprop dt { color: var(--jmute); font-size: 13px; }
+.lprop dd { margin: 0; }
+.lprop small { color: var(--jmute); }
+.lsent { padding: 12px 14px; border-radius: 12px; background: var(--jpanel); }
+.lsent > small { color: var(--jmute); font-size: 12.5px; }
+.lsent p { margin: 4px 0 0; }
+.lbtns { display: flex; gap: 10px; flex-wrap: wrap; }
+.lwait.warn { background: #fff4d6; } .lwait.warn svg { color: #b45309; }
+
+/* marks */
+.lmarksg { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; align-items: start; }
+.lcrits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lcrit { padding: 14px 0; border-top: 1px solid var(--jline2); }
+.lcrit:first-child { border-top: 0; padding-top: 4px; }
+.lcrit-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.lcrit-h > span:first-child { display: flex; flex-direction: column; }
+.lcrit-h small { color: var(--jmute); font-size: 12.5px; }
+.lcrit p { margin: 4px 0 0; font-size: 13.5px; color: var(--jmute); }
+.lcrit.mine .lcrit-h small { color: var(--jo); font-weight: 600; }
+.lval { font: 700 22px/1 'Poppins', sans-serif; color: var(--jn); white-space: nowrap; }
+.lval small { font-size: 13px; color: var(--jmute); font-weight: 500; }
+.lval.bump { animation: pop .35s var(--ease2); }
+.lhid { display: inline-flex; align-items: center; gap: 4px; font: 500 13px var(--sans); color: var(--jmute); }
+.lhid svg { width: 16px; height: 16px; }
+.lslide { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; margin: 14px 0 4px; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(90deg, var(--jr), var(--jo)) 0 / var(--p, 0%) 100% no-repeat, var(--jline2); }
+.lslide::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 3px solid var(--jo); box-shadow: 0 4px 10px -4px rgba(10, 36, 87, .6); }
+.lslide::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid var(--jo); }
+.lslide:focus-visible { outline: 3px solid var(--jr); outline-offset: 4px; }
+.lsum { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; border-top: 4px solid var(--jo); }
+.lsplit { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.lsplit li { display: flex; flex-direction: column; padding: 10px; border-radius: 12px; background: var(--jpanel); }
+.lsplit b { font: 700 22px 'Poppins', sans-serif; color: var(--jn); }
+.lsplit small { color: var(--jmute); font-size: 12.5px; }
+.lsteps3 { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; counter-reset: s; }
+.lsteps3 li { counter-increment: s; text-align: center; font-size: 13px; font-weight: 600; color: var(--jmute); padding: 8px 4px; border-radius: 10px; background: var(--jline2); }
+.lsteps3 li::before { content: counter(s) ' · '; }
+.lsteps3 li.on { background: var(--jsoft); color: var(--jb); }
+
+/* portal: student list in the sidebar, table, key list */
+.jside-l { margin: 18px 10px 4px; font-size: 11px; color: #9fb3d9; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
+.jside-s { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.jside nav a.jsub { padding: 7px 12px; font-size: 14px; gap: 10px; }
+.jside nav a.jsub span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lite .jside .jsub .av { width: 28px; height: 28px; font-size: 10px; }
+.jside nav a.jsub.on::before { top: 6px; bottom: 6px; }
+.jdot { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--jo); flex: none; box-shadow: 0 0 0 3px rgba(244, 122, 16, .25); }
+.jside > nav > a[href="#/students"]:not(.on) svg { transform: rotate(180deg); }
+.jtbl { display: flex; flex-direction: column; margin-top: 6px; }
+.jtr { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: center; padding: 10px 8px; border-top: 1px solid var(--jline2); text-decoration: none; color: inherit; border-radius: 10px; }
+a.jtr:hover { background: var(--jpanel); }
+.jth { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--jmute); font-weight: 600; border-top: 0; }
+.jtn { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.jtn > span { display: flex; flex-direction: column; min-width: 0; }
+.jtn small { color: var(--jmute); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lite .jtn .av { width: 32px; height: 32px; font-size: 11px; }
+.jtr .jbar { margin: 0 0 4px; }
+.jtr small { color: var(--jmute); font-size: 12px; }
+.jkey { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.jkey li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--jline2); }
+.jkey li:first-child { border-top: 0; }
+.jkey li > span:first-child { display: flex; flex-direction: column; }
+.jkey small { color: var(--jmute); font-size: 12.5px; }
+.jk { font: 600 15px 'Poppins', sans-serif; color: var(--jn); }
+.jstat.hot > span { background: #fff1e3; color: var(--jo); }
+.jstat.hot b { color: var(--jo); }
+.jnext .lsubmit { border-top: 0; padding-top: 0; }
+.jbhead .jproj { color: #cfdcf3; margin: 0; }
+
+@media (max-width: 900px) {
+  .lmarksg { grid-template-columns: 1fr; }
+  .jtr { grid-template-columns: 1fr auto; }
+  .jtr > span:nth-child(2), .jtr > span:nth-child(3) { display: none; }
+}
+@media (max-width: 560px) {
+  .lprop { grid-template-columns: 1fr; gap: 2px; }
+  .lprop dd { margin-bottom: 8px; }
+  .jstus { grid-template-columns: 1fr; }
+}
+.jgh .jbot + .jacct { margin-left: auto; }
+.lite h4 + .lsubmit { border-top: 0; padding-top: 0; margin-top: 0; }
+@media (max-width: 760px) { .jside .jside-l, .jside nav.jside-s { display: none; } }
+@media (max-width: 480px) { .jtabs a:not(.on) > span { display: none; } .jtabs a:not(.on) > svg { display: block !important; } .jtabs { flex-wrap: nowrap; } }
+@media (max-width: 480px) { .jgh:has(.jtabs a:nth-child(4)) .jbot > span { display: none; } }

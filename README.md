@@ -88,19 +88,23 @@ Faculty also get a flag when the owner's marks are much higher or lower than the
   Uploading a file to a portfolio item ticks it. Only the student who uploaded a file can remove it.
 - No email reminders or admin/HOD reports yet. Faculty can export the cohort as CSV (opens in Excel).
 
-## Design switch (student screens)
+## Design switch (every role)
 
-A floating **Design 1 2 3 4 C** switch (bottom centre) changes the student's screens. The choice is
-remembered in the browser. Faculty and business owners always see the classic screens. Each design is
-a different way of working, all in JAIN (Deemed-to-be University) colours, on the same data, uploads and rules.
+A floating **Design 1 2 3 4 C** switch (bottom centre) changes the screens for students, faculty and
+family members (business owners). The choice is remembered in the browser. Each design is a different
+way of working, all in JAIN (Deemed-to-be University) colours, on the same data, uploads and rules.
 
-| | Design | How the student works |
-|---|---|---|
-| 1 | Journey | A guided path: the four steps as a roadmap, with "You are here" open. |
-| 2 | Portal | A university-portal dashboard: sidebar, summary cards, "Do this next", a 14-week timeline. |
-| 3 | Task board | To do / Waiting for others / Done cards; clicking a card opens a side panel to do the work. |
-| 4 | Guide chat | A guide that asks one thing at a time, with tap-to-answer buttons. |
-| C | Classic | The original full interface. |
+| | Design | Student | Faculty and family member |
+|---|---|---|---|
+| 1 | Journey | The four steps as a roadmap, with "You are here" open. | "Needs you now" list and student cards; on a student, your own jobs as a path. |
+| 2 | Portal | Sidebar, summary cards, "Do this next", a 14-week timeline. | Dashboard with counts, a students table and a sidebar of students; on a student, "Do this now". |
+| 3 | Task board | To do / Waiting for others / Done cards that open a side panel. | Needs you / Student is working / Finished; on a student, every touchpoint as a card. |
+| 4 | Guide chat | A guide that asks one thing at a time. | The guide lists what is waiting and opens each job, the marks or a message. |
+| C | Classic | The original full interface. | The original cohort register and dossier. |
+
+Faculty and family members do all their work in every design: approve or send back the project,
+review evidence, record the trial, score with sliders, rate skills 1–5, and (faculty) lock and release
+the grade. Marks stay hidden from those who may not see them, exactly as in Classic.
 
 The app opens with a JAIN-branded loading screen, and switching designs shows a short loader.
 The logos in `public/brand/` are JAIN's own, taken from jainuniversity.ac.in.

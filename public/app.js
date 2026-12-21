@@ -215,8 +215,11 @@ async function render() {
   } else if (r.page === 'guide') {
     renderShell(renderGuide(), r);
   } else if (r.page === 'students') {
-    if (animate) { try { S.feed = (await api('GET', '/api/activity')).items; } catch { S.feed = []; } }
-    renderShell(renderList(), r);
+    if (useLite()) renderLite(r);
+    else {
+      if (animate) { try { S.feed = (await api('GET', '/api/activity')).items; } catch { S.feed = []; } }
+      renderShell(renderList(), r);
+    }
   } else return go(homeHash());
   after();
 }
@@ -243,7 +246,7 @@ function after() {
     if (run) requestAnimationFrame(() => requestAnimationFrame(set)); else { el.style.transition = 'none'; set(); }
   });
   moveInk();
-  document.querySelectorAll('.slider input[type=range]').forEach(fillSlider);
+  document.querySelectorAll('.slider input[type=range], input.lslide').forEach(fillSlider);
 }
 function moveInk() {
   const tabs = document.querySelector('.tabs'), on = tabs?.querySelector('a.on'), ink = tabs?.querySelector('.ink');
@@ -1402,7 +1405,7 @@ const DESIGNS = {
   c: { name: 'Classic', hint: 'The original full interface' }
 };
 S.design = DESIGNS[localStorage.getItem('ui')] ? localStorage.getItem('ui') : '1';
-const useLite = () => S.me?.role === 'student' && S.design !== 'c';
+const useLite = () => !!S.me && S.design !== 'c';
 const JLOGO = '<img class="jlogo" src="/brand/jain-logo.png" alt="JAIN (Deemed-to-be University)" width="161" height="40">';
 const JLOGO_W = '<img class="jlogo" src="/brand/jain-logo-white.png" alt="JAIN (Deemed-to-be University)" width="162" height="40">';
 const JI = {
@@ -1570,9 +1573,9 @@ function lHow(st, open = true) {
     <p class="lex"><b>Example</b> ${esc(st.example)}</p></details>`;
 }
 // Five numbered circles; the filled ones show the rating.
-function lRate(c, editable) {
-  const v = c.baseline === null ? null : Math.round(c.baseline);
-  return `<div class="lrate" role="group" aria-label="${esc(comp(c.id).label)}: starting rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" ${editable ? `data-act="rate" data-whole="1" data-comp="${c.id}" data-n="${n}"` : 'disabled'} class="${v !== null && n < v ? 'fill' : ''} ${v === n ? 'on' : ''}" aria-pressed="${v === n}" aria-label="${n} of 5">${n}</button>`).join('')}</div>`;
+function lRate(c, editable, field = 'baseline') {
+  const v = c[field] === null || c[field] === undefined ? null : Math.round(c[field]);
+  return `<div class="lrate" role="group" aria-label="${esc(comp(c.id).label)} rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" ${editable ? `data-act="rate" data-whole="1" data-comp="${c.id}" data-n="${n}"` : 'disabled'} class="${v !== null && n < v ? 'fill' : ''} ${v === n ? 'on' : ''}" aria-pressed="${v === n}" aria-label="${n} of 5">${n}</button>`).join('')}</div>`;
 }
 function lSkills(d) {
   const editable = d.can.editBaseline;
@@ -1581,14 +1584,20 @@ function lSkills(d) {
     return `<div><span><b>${esc(def.label)}</b><small>${esc(def.desc)}</small></span>${lRate(c, editable)}</div>`;
   }).join('')}</div>`;
 }
+function chatWho(d) {
+  const s = d.student, r = S.me.role;
+  if (r === 'student') return { to: 'your mentor and family member', note: `Your mentor (${s.faculty.name}) and family member (${s.owner.name}) both read this chat.` };
+  const other = r === 'faculty' ? `${s.owner.name} (family member)` : `${s.faculty.name} (mentor)`;
+  return { to: `${s.name.split(' ')[0]} and ${r === 'faculty' ? 'the family member' : 'the mentor'}`, note: `${s.name} and ${other} both read this chat.` };
+}
 function lChat(d) {
   const msgs = d.comments.map(c => {
     const me = c.name === S.me.name;
     return `<div class="lmsg ${me ? 'me' : ''}">${me ? '' : avatar(c.name, c.role)}<div><small>${esc(me ? 'You' : c.name)} · ${esc(ago(c.at))}</small><p>${esc(c.text)}</p></div></div>`;
   }).join('');
-  return `<div class="lthread">${msgs || `<p class="lempty">No messages yet. Ask your mentor or family member anything here.</p>`}</div>
-    <form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to your mentor and family member…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>
-    <p class="lnote">Your mentor (${esc(d.student.faculty.name)}) and family member (${esc(d.student.owner.name)}) both read this chat.</p>`;
+  return `<div class="lthread">${msgs || `<p class="lempty">No messages yet. Write the first one below.</p>`}</div>
+    <form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to ${esc(chatWho(d).to)}…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>
+    <p class="lnote">${esc(chatWho(d).note)}</p>`;
 }
 function lMarks(d) {
   const s = d.student, t = d.totals;
@@ -1608,11 +1617,11 @@ const isOpen = (key, dflt) => S.openTp.has(key) || (!S.openTp.has('x' + key) && 
 const partOfDay = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
 const stateLabel = (st, state) => state === 'later' ? `Week ${st.week}` : dueText(st, state);
 
-function ring(done, total, size = 88) {
+function ring(done, total, size = 88, label = 'steps') {
   const pct = Math.round(done / total * 100);
-  return `<svg class="jring" viewBox="0 0 36 36" width="${size}" height="${size}" role="img" aria-label="${done} of ${total} steps done">
+  return `<svg class="jring" viewBox="0 0 36 36" width="${size}" height="${size}" role="img" aria-label="${done} of ${total} ${label}">
     <g transform="rotate(-90 18 18)"><circle cx="18" cy="18" r="15.9" pathLength="100" class="bg"/><circle cx="18" cy="18" r="15.9" pathLength="100" class="fg" style="--off:${100 - pct}"/></g>
-    <text x="18" y="17.5" text-anchor="middle">${done}/${total}</text><text x="18" y="23.5" text-anchor="middle" class="sm">steps</text></svg>`;
+    <text x="18" y="17.5" text-anchor="middle">${done}/${total}</text><text x="18" y="23.5" text-anchor="middle" class="sm">${label}</text></svg>`;
 }
 function jTop(d) {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
@@ -1798,7 +1807,7 @@ function jBoard(d, tab) {
 }
 
 // ----- Design 4 · Guide chat: one question at a time
-const COMPOSE = () => `<form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to your mentor and family member…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>`;
+const COMPOSE = (d = S.detail) => `<form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to ${esc(chatWho(d).to)}…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>`;
 function guideReply(k, d, live) {
   const cur = currentStage(d), s = d.student, moved = '<p class="jmoved">This is open again further down.</p>';
   switch (k) {
@@ -1862,9 +1871,432 @@ function jGuide(d, tab) {
       <div class="jchips" style="--d:${delay}ms">${chips.map(([k, l], i) => `<button type="button" class="jchip ${i === 0 ? 'hot' : ''}" data-gchip="${k}">${esc(l)}</button>`).join('')}</div></main></div>`;
 }
 
+// =====================================================================
+// Faculty and family-member (owner) versions of the four designs.
+// Same data and rules as the classic screens; plainer words, one job at a time.
+// =====================================================================
+const PREREQ = {
+  f_scope: ['s_pitch'], o_access: ['s_pitch'], s_mid: ['f_scope'], f_audit: ['s_mid'],
+  o_pilot: ['f_scope', 'o_access'], s_defence: ['s_mid'], f_grade: ['s_defence'], o_verify: ['o_pilot']
+};
+const JOBS = {
+  f_scope: { n: 1, title: 'Approve the project', short: 'approve the project',
+    what: 'Read the student’s project idea. Approve it, or send it back with a comment.',
+    how: ['Check the problem is real, specific and has a number in it.', 'Check the access level suits the business.', 'Approve it, or write what must change and send it back.'] },
+  o_access: { n: 1, title: 'Agree what data the student may use', short: 'agree the data',
+    what: 'Say which records the student may see, and any spending limit for the trial.',
+    how: ['Read the student’s project idea.', 'Decide which records they may use (sales sheet, Tally, WhatsApp orders…).', 'Write it down with any spending limit, and confirm.'] },
+  f_audit: { n: 2, title: 'Review the evidence', short: 'review the evidence',
+    what: 'Check the starting numbers and the class ideas the student used, then give feedback.',
+    how: ['Open the files and the student’s summary.', 'Check the data is real and the “before” number is clear.', 'Write short feedback and mark the review done.'] },
+  o_pilot: { n: 3, title: 'Watch the trial', short: 'watch the trial',
+    what: 'Watch the student’s trial running in the business and note what you saw.',
+    how: ['Watch the change while it runs in the shop or office.', 'Note what worked, what didn’t, and how customers or staff reacted.', 'Write it down and confirm.'] },
+  f_grade: { n: 4, title: 'Give marks and release them', short: 'give marks',
+    what: 'Score three criteria (70 marks) and rate skills. Then lock and release the grade.',
+    how: ['Score the three criteria on the Marks tab.', 'Rate the student’s skills from 1 to 5.', 'Lock the grade once the family member has scored, then release it.'] },
+  o_verify: { n: 4, title: 'Give your marks', short: 'give marks',
+    what: 'Score two criteria (30 marks) and confirm what the project did for the business.',
+    how: ['Score the two criteria on the Marks tab.', 'Rate the student’s skills from 1 to 5.', 'Confirm the result, e.g. “orders up from 35% to 41%”.'] }
+};
+const STUDENT_DOES = { s_pitch: 'send the project idea', s_mid: 'submit the mid-point evidence', s_defence: 'present to the panel' };
+const myJobKeys = () => Object.keys(JOBS).filter(k => milestone(k).role === S.me.role);
+const shortName = () => S.me.role === 'student' ? S.me.name.split(' ')[0] : S.me.name.split(' ').slice(0, 2).join(' ');
+const sFirst = (s) => s.name.split(' ')[0];
+
+function jobState(key, d) {
+  const m = msOf(d, key);
+  return m.status === 'done' ? 'done' : m.status === 'overdue' ? 'overdue' : m.status === 'open' ? 'now' : 'later';
+}
+function jobDue(key, state) {
+  const w = S.config.currentWeek, wk = milestone(key).week;
+  if (state === 'done') return 'Done';
+  if (state === 'overdue') return `Overdue · was due week ${wk}`;
+  if (wk === w) return 'Due this week';
+  if (wk > w) return `Due week ${wk}`;
+  return `Week ${wk}`;
+}
+// Why a job is not open yet, in plain words.
+function blockedBy(key, d) {
+  const s = d.student, who = { student: sFirst(s), faculty: s.faculty.name, owner: s.owner.name };
+  const miss = PREREQ[key].filter(k => msOf(d, k).status !== 'done');
+  if (!miss.length) return `Opens around week ${milestone(key).week}.`;
+  return `Waiting for ${miss.map(k => milestone(k).role === 'student' ? `${who.student} to ${STUDENT_DOES[k]}` : `${who[milestone(k).role]} to ${JOBS[k].short}`).join(' and ')}.`;
+}
+function currentJob(d) {
+  const ks = myJobKeys();
+  return ks.find(k => ['now', 'overdue'].includes(jobState(k, d))) || ks.find(k => jobState(k, d) !== 'done') || null;
+}
+const jobsDone = (d) => myJobKeys().filter(k => jobState(k, d) === 'done').length;
+
+// What the student has handed in that this job looks at.
+function sProposal(d) {
+  const s = d.student, tier = s.tier ? S.config.tiers[s.tier] : null;
+  return `<dl class="lprop"><dt>Title</dt><dd><b>${esc(s.project_title || 'Not written yet')}</b></dd>
+    <dt>Problem</dt><dd>${esc(s.problem || '—')}</dd>
+    <dt>Subject area</dt><dd>${esc(s.domain || '—')}</dd>
+    <dt>Access needed</dt><dd>${tier ? `${esc(tier.title.split(': ')[1])} <small>${esc(tier.badge)}</small>` : '—'}</dd></dl>`;
+}
+function sNote(key, d, label) {
+  const m = msOf(d, key), files = d.files.filter(f => f.item_id === key);
+  if (m.status !== 'done') return `<p class="lempty">${esc(sFirst(d.student))} has not sent this yet.</p>`;
+  return `<div class="lsent"><small>${esc(label)} · ${esc(fmtDate(m.at))}</small>${m.note ? `<p>“${esc(m.note)}”</p>` : ''}${lFiles(files, d)}</div>`;
+}
+function jobContext(key, d) {
+  if (key === 'f_scope' || key === 'o_access') return `<h4>The project idea</h4>${sProposal(d)}${lFiles(d.files.filter(f => f.item_id === 's_pitch'), d)}`;
+  if (key === 'f_audit') return `<h4>What ${esc(sFirst(d.student))} sent</h4>${sNote('s_mid', d, 'Mid-point check-in')}<h4>Proof so far</h4>${lItems(STAGES[1].items, d)}`;
+  if (key === 'o_pilot') return `<h4>Proof from the trial</h4>${lItems(STAGES[2].items, d)}`;
+  return `<h4>The final presentation</h4>${sNote('s_defence', d, 'Presentation')}`;
+}
+function jobForm(key, d) {
+  const state = jobState(key, d), m = msOf(d, key), s = d.student, id = s.id;
+  if (state === 'done') return `<div class="lwait ok">${ICON.check}<div><b>Done${m.at ? ' · ' + esc(fmtDate(m.at)) : ''}</b>${m.note ? `<span>“${esc(m.note)}”</span>` : ''}</div></div>
+    ${key === 'f_grade' && s.grade_state === 'locked' ? `<a class="lb primary" href="#/s/${id}/marks">${ICON.eye}Release the grade</a>` : ''}`;
+  if (state === 'later') return `<div class="lwait">${ICON.lock}<div><b>Not open yet.</b><span>${esc(blockedBy(key, d))}</span></div></div>`;
+  if (key === 'f_grade') return `<p class="lsub">${d.totals.complete ? 'All five scores are in. Check them, then lock and release.' : 'Score your three criteria on the Marks tab. You can lock once the family member has scored too.'}</p><a class="lb primary" href="#/s/${id}/marks">${ICON.arrow}Open marks</a>`;
+  if (key === 'o_verify') {
+    const scored = d.rubric.filter(r => S.config.rubric.find(c => c.id === r.id).owner === 'owner').every(r => r.score !== null);
+    if (!scored) return `<p class="lsub">First give your two scores (30 marks). Then come back to confirm the result.</p><a class="lb primary" href="#/s/${id}/marks">${ICON.arrow}Give my marks</a>`;
+  }
+  const ph = {
+    f_scope: 'Comment for the student (needed if you send it back)', o_access: 'Which records may the student use? Any spending limit?',
+    f_audit: 'Feedback on the data and the class ideas used', o_pilot: 'What did you see during the trial?', o_verify: 'What changed for the business? e.g. orders up from 35% to 41%'
+  }[key];
+  const label = { f_scope: 'Approve the project', o_access: 'Confirm', f_audit: 'Mark review done', o_pilot: 'Save what I saw', o_verify: 'Confirm the result' }[key];
+  return `<div class="lsubmit"><label class="lform"><b>${esc(ph)}</b><textarea id="note-${key}" rows="3" maxlength="1000"></textarea></label>
+    <div class="lbtns"><button class="lb primary" data-act="complete" data-key="${key}">${ICON.check}${esc(label)}</button>
+    ${key === 'f_scope' ? `<button class="lb" data-act="request-changes">${ICON.x}Send it back</button>` : ''}</div></div>`;
+}
+function jobBody(key, d, how = true) {
+  const state = jobState(key, d), j = JOBS[key];
+  return `${how && state !== 'done' ? `<details class="lhow" ${state === 'later' ? '' : 'open'}><summary>How to do it</summary><ol>${j.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol></details>` : ''}
+    ${state === 'later' ? '' : jobContext(key, d)}<h4>Your part</h4>${jobForm(key, d)}`;
+}
+
+// Marks: rubric sliders, skill ratings, and (for faculty) lock and release.
+function sMarks(d) {
+  const role = d.viewerRole, s = d.student, t = d.totals, can = d.can;
+  const mineR = role === 'faculty' ? 'faculty' : 'owner';
+  const crits = S.config.rubric.slice().sort((a, b) => (b.owner === mineR) - (a.owner === mineR)).map(def => {
+    const r = d.rubric.find(x => x.id === def.id);
+    const editable = (def.owner === 'faculty' && can.scoreFaculty) || (def.owner === 'owner' && can.scoreOwner);
+    const who = def.owner === 'owner' ? 'Family member' : 'Mentor';
+    const val = !r.visible ? `<span class="lhid">${ICON.lock}Hidden</span>` : r.score === null ? '<span class="lhid">Not scored</span>' : `${r.score}<small>/${def.max}</small>`;
+    return `<li class="lcrit ${editable ? 'mine' : ''}"><div class="lcrit-h"><span><b>${esc(def.title)}</b><small>${who} · ${def.max} marks</small></span><span class="lval" id="v-${def.id}">${val}</span></div>
+      <p>${esc(def.desc)}</p>
+      ${editable ? `<input class="lslide" type="range" id="c-${def.id}" min="0" max="${def.max}" step="1" value="${r.score ?? 0}" data-act="score" data-crit="${def.id}" aria-label="${esc(def.title)} score">` : ''}</li>`;
+  }).join('');
+  const field = role === 'faculty' ? 'faculty' : 'parent';
+  const editR = role === 'faculty' ? can.editFacultyRatings : can.editOwnerRatings;
+  const skills = d.competence.filter(c => role === 'faculty' || comp(c.id).parentRates).map(c => {
+    const def = comp(c.id);
+    return `<div><span><b>${esc(def.label)}</b><small>${c.baseline === null ? 'Student has not rated' : `Student rated ${c.baseline.toFixed(0)}/5 in week 1`}</small></span>${lRate(c, editR, field)}</div>`;
+  }).join('');
+  const sum = role === 'faculty'
+    ? `<div class="lcard lsum"><span class="lbig">${t.total ?? 0}<small>/100</small></span>${t.band ? `<span class="lchip good">${esc(t.band.label)}</span>` : `<span class="lchip">${t.complete ? 'Complete' : 'Not all scored yet'}</span>`}
+        <ul class="lsplit"><li><b>${t.faculty ?? 0}</b><small>Mentor · of 70</small></li><li><b>${t.owner ?? 0}</b><small>Family member · of 30</small></li></ul>
+        ${d.flag ? `<div class="lwait warn">${ICON.warn}<div><b>Scores differ</b><span>${esc(d.flag)}</span></div></div>` : ''}</div>`
+    : `<div class="lcard lsum"><span class="lbig">${t.owner ?? 0}<small>/30</small></span><p class="lsub">Your marks. The mentor gives the other 70. ${s.grade_state === 'released' ? 'The final grade is out.' : 'You will see the final total once the mentor releases it.'}</p></div>`;
+  let flow = '';
+  if (role === 'faculty') {
+    const st = s.grade_state;
+    flow = `<div class="lcard"><h3>Final grade</h3><ol class="lsteps3"><li class="on">Scoring</li><li class="${st !== 'open' ? 'on' : ''}">Locked</li><li class="${st === 'released' ? 'on' : ''}">Released</li></ol>
+      ${st === 'open' ? `<p class="lsub">${t.complete ? 'All five scores are in. Locking freezes marks and ratings.' : 'You can lock once all five criteria, including the family member’s two, are scored.'}</p><button class="lb primary" data-act="grade" data-ga="lock" ${can.lock ? '' : 'aria-disabled="true"'}>${ICON.lock}Lock the grade</button>` : ''}
+      ${st === 'locked' ? `<p class="lsub">Locked. ${esc(sFirst(s))} and the family member cannot see the total yet.</p><div class="lbtns"><button class="lb primary" data-act="grade" data-ga="release">${ICON.eye}Release to student</button><button class="lb" data-act="grade" data-ga="unlock">${ICON.unlock}Unlock</button></div>` : ''}
+      ${st === 'released' ? `<div class="lwait ok">${ICON.check}<div><b>Released.</b><span>${esc(sFirst(s))} and the family member can see every mark.</span></div></div>` : ''}</div>`;
+  }
+  const open = s.grade_state === 'open';
+  return `<div class="lmarksg"><div class="jcol">
+      <div class="lcard"><h3>Marks</h3><p class="lsub">${open ? `Drag to score your ${role === 'faculty' ? 'three criteria (70 marks)' : 'two criteria (30 marks)'}. Each score saves when you let go.` : 'Marks are locked.'}</p><ul class="lcrits">${crits}</ul></div>
+      <div class="lcard"><h3>Skills now</h3><p class="lsub">${editR ? 'Rate each skill from 1 to 5 as it is now, at the end of the project.' : 'Your ratings.'}</p><div class="lskills">${skills}</div></div>
+    </div><div class="jcol">${sum}${flow}</div></div>`;
+}
+
+// Evidence: everything the student has handed in, step by step.
+function sEvidence(d) {
+  return STAGES.map(st => {
+    const sent = st.action ? sNote(st.action, d, 'Submitted') : '';
+    return `<section class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3><p class="lsub">Week ${st.week} · ${esc(st.what)}</p>
+      ${st.action ? `<h4>Submission</h4>${st.action === 's_pitch' ? sProposal(d) : ''}${sent}` : ''}<h4>Proof</h4>${lItems(st.items, d)}</section>`;
+  }).join('');
+}
+
+// ----- shared bits for the cohort (home) screens
+function sDots(s) {
+  return `<span class="jdots4" aria-label="Steps">${STAGES.map(st => {
+    const ks = st.ms.map(k => s.ms[k]);
+    const cls = ks.every(x => x === 'done') ? 'done' : ks.some(x => x === 'overdue') ? 'bad' : ks.some(x => x === 'open') ? 'now' : '';
+    return `<i class="${cls}" title="Step ${st.n} · ${esc(st.title)}"></i>`;
+  }).join('')}</span>`;
+}
+function sStatus(s) {
+  if (s.myActions.length) return `<span class="lchip ${s.myActions.some(k => s.overdue.includes(k)) ? 'bad' : 'now'}">Needs you</span>`;
+  if (s.grade_state === 'released') return '<span class="lchip good">Finished</span>';
+  if (s.overdue.length) return '<span class="lchip bad">Behind</span>';
+  return '<span class="lchip">On track</span>';
+}
+const sTasks = () => S.students.flatMap(s => s.myActions.map(k => ({ s, k, over: s.overdue.includes(k) }))).sort((a, b) => b.over - a.over);
+const taskRow = ({ s, k, over }) => `<a class="jtask ${over ? 'bad' : ''}" href="#/s/${s.id}/overview">${avatar(s.name, 'student')}
+  <span><b>${esc(JOBS[k].title)}</b><small>${esc(s.name)} · ${esc(s.business_name)}</small></span><span class="lchip ${over ? 'bad' : 'now'}">${over ? 'Overdue' : 'Due week ' + milestone(k).week}</span>${ICON.arrow}</a>`;
+const stuCard = (s) => `<a class="jstu" href="#/s/${s.id}/overview">${avatar(s.name, 'student')}
+  <span class="jstu-t"><b>${esc(s.name)}</b><small>${esc(s.business_name)}</small></span>${sStatus(s)}
+  <span class="jstu-p">${esc(s.project_title || 'No project title yet')}</span>
+  <span class="jstu-f">${sDots(s)}<small>${s.milestonesDone}/${s.milestonesTotal} touchpoints · ${s.checklistPct}% proof</small></span></a>`;
+const greet = () => `Good ${partOfDay()}, ${esc(shortName())}`;
+const roleWord = () => S.me.role === 'faculty' ? 'Faculty mentor' : 'Family member';
+
+function sTop() {
+  return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
+    <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
+    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+}
+const backLink = () => S.students.length > 1 ? `<a class="jback" href="#/students">${ICON.arrow}All students</a>` : '';
+const sTabList = (d) => [['overview', 'My jobs', JI.path], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
+function sTabBody(t, d) {
+  if (t === 'evidence') return sEvidence(d);
+  if (t === 'chat') return `<div class="lcard">${lChat(d)}</div>`;
+  if (t === 'marks') return sMarks(d);
+  return '';
+}
+const studentHead = (d) => { const s = d.student; return `<span class="jkick">${esc(s.business_name)} · ${esc(s.roll_no)}</span><h1>${esc(s.name)}</h1><p class="jproj">${esc(s.project_title || 'No project title yet')}</p>`; };
+
+// ----- Design 1 · Journey
+function sJourneyHome() {
+  const tasks = sTasks(), all = S.students;
+  return `<div class="lite jn journey">${sTop()}
+    <section class="jhero"><div class="jhero-c"><div class="jhero-in"><div>
+      <span class="jkick">${roleWord()}</span><h1>${greet()}</h1>
+      <p>${tasks.length ? `<b>${tasks.length} thing${tasks.length > 1 ? 's' : ''}</b> need${tasks.length > 1 ? '' : 's'} you this week.` : 'Nothing needs you right now.'}</p>
+      <p class="jproj">${all.length} student${all.length > 1 ? 's' : ''} · week ${S.config.currentWeek} of ${S.config.totalWeeks}</p></div>
+      ${ring(all.filter(s => !s.myActions.length).length, all.length || 1, 88, 'up to date')}</div></div></section>
+    <main class="lwrap wide jan">
+      <section class="lcard"><h3>Needs you now</h3>${tasks.length ? `<div class="jtasks">${tasks.map(taskRow).join('')}</div>` : '<p class="lempty">You are up to date.</p>'}</section>
+      <h3 class="jsec">Your students</h3><div class="jstus">${all.map(stuCard).join('')}</div>
+    </main></div>`;
+}
+function sJourney(d, tab) {
+  const s = d.student, id = s.id, cur = currentJob(d), keys = myJobKeys();
+  const t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  const main = t !== 'overview' ? sTabBody(t, d) : `<ol class="jpath">${keys.map(k => {
+    const state = jobState(k, d), key = 'sj' + k, here = cur === k, open = isOpen(key, here), j = JOBS[k];
+    return `<li class="jstop ${state} ${here ? 'cur' : ''}"><span class="jpin">${state === 'done' ? ICON.check : keys.indexOf(k) + 1}</span>
+      <div class="jstopc"><button type="button" class="jsh" data-act="lstep" data-key="${key}" aria-expanded="${open}">
+        <span>${here ? '<em>Your turn</em>' : ''}<b>${esc(j.title)}</b><small>Week ${milestone(k).week} · ${esc(j.what)}</small></span>
+        <span class="lchip ${stateTone(state)}">${esc(state === 'later' ? 'Not open yet' : jobDue(k, state))}</span></button>
+        ${open ? `<div class="jsb">${jobBody(k, d)}</div>` : ''}</div></li>`;
+  }).join('')}</ol>`;
+  return `<div class="lite jn journey">${sTop()}
+    <section class="jhero"><div class="jhero-c">${backLink()}<div class="jhero-in"><div>${studentHead(d)}
+      <p>${cur ? `Your part: <b>${esc(JOBS[cur].title)}</b> · ${esc(jobState(cur, d) === 'later' ? blockedBy(cur, d) : jobDue(cur, jobState(cur, d)))}` : 'You have done all your parts for this student.'}</p></div>
+      ${ring(jobsDone(d), keys.length, 88, 'jobs')}</div>
+      ${jTabs(id, t, sTabList(d))}</div></section>
+    <main class="lwrap wide jan">${main}</main></div>`;
+}
+
+// ----- Design 2 · Portal
+function sSide(d, t) {
+  const w = S.config.currentWeek, W = S.config.totalWeeks;
+  const nav = d
+    ? [['overview', 'Overview', JI.home], ['evidence', 'Evidence', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]]
+        .map(([k, l, ic, n]) => `<a href="#/s/${d.student.id}/${k}" class="${t === k ? 'on' : ''}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')
+    : `<a href="#/students" class="on">${JI.home}<span>Dashboard</span></a>`;
+  const others = S.students.slice(0, 12).map(s => `<a href="#/s/${s.id}/overview" class="jsub ${d && d.student.id === s.id ? 'on' : ''}">${avatar(s.name, 'student')}<span>${esc(s.name)}</span>${s.myActions.length ? '<i class="jdot"></i>' : ''}</a>`).join('');
+  return `<aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
+    <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
+    ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
+    <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="logout" title="Switch account" aria-label="Switch account">${ICON.arrow}</button></div></aside>`;
+}
+function sPortalHome() {
+  const all = S.students, tasks = sTasks(), fac = S.me.role === 'faculty';
+  const over = all.filter(s => s.overdue.length).length, fin = all.filter(s => s.grade_state === 'released').length;
+  const main = `<div class="jgreet"><span class="jkick">${roleWord()}</span><h1>${greet()}</h1><p>Week ${S.config.currentWeek} of ${S.config.totalWeeks} · ${all.length} student${all.length > 1 ? 's' : ''}</p></div>
+    <div class="jstats">
+      <div class="jstat"><span>${ICON.people}</span><b data-count="${all.length}">${all.length}</b><small>students</small></div>
+      <div class="jstat ${tasks.length ? 'hot' : ''}"><span>${ICON.bell}</span><b data-count="${tasks.length}">${tasks.length}</b><small>things need you</small></div>
+      <div class="jstat ${over ? 'bad' : ''}"><span>${ICON.warn}</span><b data-count="${over}">${over}</b><small>students behind</small></div>
+      <div class="jstat"><span>${ICON.check}</span><b data-count="${fin}">${fin}</b><small>grades released</small></div>
+    </div>
+    <div class="jgrid"><div class="jcol">
+      <section class="lcard"><h3>Needs you</h3>${tasks.length ? `<div class="jtasks">${tasks.map(taskRow).join('')}</div>` : '<p class="lempty">You are up to date.</p>'}</section>
+      <section class="lcard"><h3>All students</h3><div class="jtbl">
+        <div class="jtr jth"><span>Student</span><span>Steps</span><span>Proof</span><span>Status</span></div>
+        ${all.map(s => `<a class="jtr" href="#/s/${s.id}/overview"><span class="jtn">${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>${esc(s.business_name)}</small></span></span>
+          <span>${sDots(s)}</span><span><i class="jbar"><i style="--w:${s.checklistPct}%"></i></i><small>${s.checklistPct}%</small></span><span>${sStatus(s)}</span></a>`).join('')}</div></section>
+    </div><aside class="jcol">
+      <section class="lcard"><h3>This term</h3><ul class="jkey">${STAGES.map(st => {
+        const done = all.filter(s => st.ms.every(k => s.ms[k] === 'done')).length;
+        return `<li><span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week}</small></span><span class="jk">${done}/${all.length}</span></li>`;
+      }).join('')}</ul></section>
+      ${fac ? `<section class="lcard"><h3>Export</h3><p class="lsub">Download every student’s progress and marks as a spreadsheet.</p><button class="lb" data-act="export">${ICON.download}Download CSV</button></section>` : ''}
+    </aside></div>`;
+  return `<div class="lite jn portal">${sSide(null)}<main class="jmain jan">${main}</main></div>`;
+}
+function sPortal(d, tab) {
+  const s = d.student, id = s.id, cur = currentJob(d), keys = myJobKeys();
+  const t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  let main;
+  if (t !== 'overview') main = `<h1 class="jh">${{ evidence: 'Evidence', chat: 'Messages', marks: 'Marks' }[t]}</h1><p class="jsub2">${esc(s.name)} · ${esc(s.business_name)}</p>${sTabBody(t, d)}`;
+  else {
+    const state = cur ? jobState(cur, d) : 'done', done = doneCount(d);
+    main = `<div class="jgreet">${studentHead(d)}</div>
+      <div class="jstats">
+        <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 student steps done</small><i class="jbar"><i style="--w:${done * 25}%"></i></i></div>
+        <div class="jstat"><span>${ICON.check}</span><b data-count="${d.checklist.done}">${d.checklist.done}</b><small>of ${d.checklist.total} proof items</small><i class="jbar"><i style="--w:${d.checklist.pct}%"></i></i></div>
+        <div class="jstat"><span>${ICON.file}</span><b data-count="${d.files.length}">${d.files.length}</b><small>files</small></div>
+        <div class="jstat"><span>${JI.star}</span><b data-count="${jobsDone(d)}">${jobsDone(d)}</b><small>of ${keys.length} of your jobs done</small></div>
+      </div>
+      <div class="jgrid"><div class="jcol">
+        ${cur ? `<section class="lcard jnext"><span class="jkick">${state === 'later' ? 'Your next job' : 'Do this now'} · week ${milestone(cur).week}</span><h2>${esc(JOBS[cur].title)}</h2><p class="lwhat">${esc(JOBS[cur].what)}</p>
+          <span class="lchip ${stateTone(state)}">${esc(state === 'later' ? 'Not open yet' : jobDue(cur, state))}</span>${jobBody(cur, d, false)}</section>`
+          : `<section class="lcard center jdone">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All your jobs are done</h2><p>Nothing more is needed from you for ${esc(sFirst(s))}.</p></section>`}
+        <section class="lcard"><h3>Semester timeline</h3><p class="lsub">Week ${S.config.currentWeek} of ${S.config.totalWeeks}. The tall marks are the student’s four steps.</p>${timeline(d)}</section>
+      </div><aside class="jcol">
+        <section class="lcard"><h3>Your jobs</h3><ul class="jkey">${keys.map(k => { const st = jobState(k, d); return `<li><span><b>${esc(JOBS[k].title)}</b><small>Week ${milestone(k).week}</small></span><span class="lchip ${stateTone(st)}">${st === 'later' ? 'Later' : st === 'done' ? 'Done' : st === 'overdue' ? 'Overdue' : 'Now'}</span></li>`; }).join('')}</ul></section>
+        <section class="lcard"><h3>The team</h3><ul class="jteam">
+          <li>${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>Student · ${esc(s.batch)}</small></span></li>
+          <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · 70 marks</small></span></li>
+          <li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>${esc(s.owner.relation || 'Family member')} · 30 marks</small></span></li></ul></section>
+      </aside></div>`;
+  }
+  return `<div class="lite jn portal">${sSide(d, t)}<main class="jmain jan">${main}</main></div>`;
+}
+
+// ----- Design 3 · Task board
+function sBoardHome() {
+  const all = S.students, tasks = sTasks();
+  const working = all.filter(s => !s.myActions.length && s.grade_state !== 'released');
+  const fin = all.filter(s => !s.myActions.length && s.grade_state === 'released');
+  const card = (href, tag, title, sub, tone = '') => `<a class="jcard ${tone}" href="${href}"><span class="jtag">${tag}</span><b>${esc(title)}</b><small>${esc(sub)}</small></a>`;
+  const nextStep = (s) => { const st = STAGES.find(x => !x.ms.every(k => s.ms[k] === 'done')); return st ? `Step ${st.n} · ${st.title}` : 'All steps done'; };
+  const col = (key, label, hint, html, n) => `<section class="jcolb ${key}"><header><b>${label}</b><span>${n}</span></header><p>${hint}</p><div class="jcards">${html || '<p class="lempty">Nothing here right now.</p>'}</div></section>`;
+  return `<div class="lite jn board">${sTop()}
+    <section class="jbhead"><div class="jbhead-c"><div><span class="jkick">${roleWord()}</span><h1>Your task board</h1><p>Every student, in one place. Click a card to open it.</p></div></div></section>
+    <main class="jboardw jan"><div class="jboard">
+      ${col('todo', 'Needs you', 'Approvals, reviews and marks waiting on you.', tasks.map(({ s, k, over }) => card(`#/s/${s.id}/overview`, s.name, JOBS[k].title, over ? `Overdue · was due week ${milestone(k).week}` : `Due week ${milestone(k).week}`, over ? 'bad' : 'now')).join(''), tasks.length)}
+      ${col('wait', 'Student is working', 'Nothing needed from you yet.', working.map(s => card(`#/s/${s.id}/overview`, s.name, nextStep(s), `${s.business_name} · ${s.checklistPct}% proof`, s.overdue.length ? 'bad' : 'wait')).join(''), working.length)}
+      ${col('done', 'Finished', 'Graded and released.', fin.map(s => card(`#/s/${s.id}/overview`, s.name, 'Grade released', s.business_name, 'good')).join(''), fin.length)}
+    </div></main></div>`;
+}
+function sBoardCards(d) {
+  const role = d.viewerRole, s = d.student, who = { student: sFirst(s), faculty: s.faculty.name, owner: s.owner.name };
+  return d.milestones.map(m => {
+    const def = milestone(m.key), mine = def.role === role, st = STAGES.find(x => x.ms.includes(m.key));
+    const col = m.status === 'done' ? 'done' : m.status === 'open' || m.status === 'overdue' ? (mine ? 'todo' : 'wait') : 'later';
+    const title = mine ? JOBS[m.key].title : def.role === 'student' ? `${who.student}: ${STUDENT_DOES[m.key]}` : `${who[def.role]}: ${JOBS[m.key].short}`;
+    const sub = m.status === 'done' ? `Done ${fmtDate(m.at)}` : m.status === 'overdue' ? `Overdue · was due week ${def.week}` : `Week ${def.week}`;
+    return { col, key: m.key, mine, st, title, sub, tone: m.status === 'done' ? 'good' : m.status === 'overdue' ? 'bad' : mine && col === 'todo' ? 'now' : '' };
+  });
+}
+function sBoardDrawer(d) {
+  const k = S.jDrawer;
+  if (!k || !k.startsWith('m:')) return '';
+  const key = k.slice(2), def = milestone(key), mine = def.role === d.viewerRole, st = STAGES.find(x => x.ms.includes(key));
+  const title = mine ? JOBS[key].title : def.title;
+  let body;
+  if (mine) body = `<p class="lwhat">${esc(JOBS[key].what)}</p>${jobBody(key, d)}`;
+  else if (def.role === 'student') body = `<p class="lwhat">${esc(def.desc)}</p>${key === 's_pitch' ? sProposal(d) : ''}${sNote(key, d, 'Submitted')}<h4>Proof for step ${st.n}</h4>${lItems(st.items, d)}`;
+  else { const m = msOf(d, key); body = `<p class="lwhat">${esc(def.desc)}</p>${m.status === 'done' ? `<div class="lwait ok">${ICON.check}<div><b>Done · ${esc(fmtDate(m.at))}${m.by ? ' by ' + esc(m.by) : ''}</b>${m.note ? `<span>“${esc(m.note)}”</span>` : ''}</div></div>` : `<div class="lwait">${ICON.info}<div><b>Not done yet.</b><span>${esc(m.status === 'open' || m.status === 'overdue' ? 'This is with them now.' : blockedBy(key, d))}</span></div></div>`}`; }
+  const enter = S.jDrawerNew ? 'enter' : '';
+  return `<div class="jscrim ${enter}" data-jclose></div><aside class="jdrawer ${enter}" role="dialog" aria-label="${esc(title)}">
+    <header><b>${esc(title)}</b><button type="button" class="jx" data-jclose aria-label="Close">${ICON.x}</button></header><div class="jdb">${body}</div></aside>`;
+}
+function sBoard(d, tab) {
+  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  let main;
+  if (t !== 'overview') main = `<div class="jnarrow">${sTabBody(t, d)}</div>`;
+  else {
+    const cards = sBoardCards(d);
+    const ch = (c) => `<button type="button" class="jcard ${c.tone} ${c.col === 'later' ? 'lock' : ''}" data-jcard="m:${c.key}"><span class="jtag">${c.mine ? 'You' : 'Step ' + c.st.n}</span><b>${esc(c.title)}</b><small>${esc(c.sub)}</small></button>`;
+    const col = (key, label, hint) => { const l = cards.filter(c => c.col === key); return `<section class="jcolb ${key}"><header><b>${label}</b><span>${l.length}</span></header><p>${hint}</p><div class="jcards">${l.map(ch).join('') || '<p class="lempty">Nothing here right now.</p>'}</div></section>`; };
+    const later = cards.filter(c => c.col === 'later');
+    main = `<div class="jboard">${col('todo', 'Needs you', 'Your part. Click a card to do it.')}${col('wait', 'With others', `Waiting for ${sFirst(s)} or the ${d.viewerRole === 'faculty' ? 'family member' : 'mentor'}.`)}${col('done', 'Done', 'Finished.')}</div>
+      ${later.length ? `<section class="jlater"><h3>Coming later</h3>${later.map(ch).join('')}</section>` : ''}`;
+  }
+  return `<div class="lite jn board">${sTop()}
+    <section class="jbhead"><div class="jbhead-c"><div>${backLink()}${studentHead(d)}</div>
+      ${jTabs(id, t, [['overview', 'Board', JI.board], ...sTabList(d).slice(1)])}</div></section>
+    <main class="jboardw jan">${main}</main>${t === 'overview' ? sBoardDrawer(d) : ''}</div>`;
+}
+
+// ----- Design 4 · Guide chat
+function sGuideHead(d, t) {
+  const w = S.config.currentWeek, W = S.config.totalWeeks;
+  return `<header class="jgh">${JLOGO}<span class="jdiv"></span>
+    <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
+    ${d ? jTabs(d.student.id, t, [['overview', 'Guide', JI.spark], ...sTabList(d).slice(1)], 'light') : ''}
+    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, S.me.role)}<span>${esc(shortName())}</span></button></header>`;
+}
+function chatThread(intro, reply) {
+  const list = [...intro.map(html => ({ html })), ...S.gLog], lastAt = {};
+  list.forEach((m, i) => { if (m.bot) lastAt[m.bot] = i; });
+  let delay = 0;
+  const html = list.map((m, i) => {
+    const fresh = i >= S.gSeen, dl = fresh ? delay : 0;
+    if (fresh) delay += m.me ? 200 : 850;
+    if (m.me) return `<div class="jb me ${fresh ? 'new' : ''}" style="--d:${dl}ms"><div>${esc(m.me)}</div></div>`;
+    const r = m.bot ? reply(m.bot, lastAt[m.bot] === i) : { html: m.html };
+    return `<div class="jb bot ${r.wide ? 'wide' : ''} ${fresh ? 'new' : ''}" style="--d:${dl}ms"><i class="jav">${JI.spark}</i><div><span class="jdots"><i></i><i></i><i></i></span><div class="jbc">${r.html}</div></div></div>`;
+  }).join('');
+  S.gSeen = list.length;
+  return { html, delay };
+}
+const chipsHtml = (chips, delay) => `<div class="jchips" style="--d:${delay}ms">${chips.map(([k, l, href], i) => href
+  ? `<a class="jchip ${i === 0 ? 'hot' : ''}" href="${href}">${esc(l)}</a>`
+  : `<button type="button" class="jchip ${i === 0 ? 'hot' : ''}" data-gchip="${k}">${esc(l)}</button>`).join('')}</div>`;
+function sGuideHome() {
+  const all = S.students, tasks = sTasks(), behind = all.filter(s => s.overdue.length);
+  const intro = [`<p>${greet()} 👋 I'm your project guide. It's <b>week ${S.config.currentWeek} of ${S.config.totalWeeks}</b>.</p>`,
+    tasks.length ? `<p><b>${tasks.length} thing${tasks.length > 1 ? 's' : ''}</b> need${tasks.length > 1 ? '' : 's'} you, across ${new Set(tasks.map(x => x.s.id)).size} student${new Set(tasks.map(x => x.s.id)).size > 1 ? 's' : ''}.</p><div class="jtasks">${tasks.slice(0, 3).map(taskRow).join('')}</div>` : '<p>Nothing needs you right now. 🎉</p>',
+    '<p>What would you like to do? Tap an option below.</p>'];
+  const reply = (k) => {
+    if (k === 'all') return { wide: true, html: `<p>Here are your ${all.length} students:</p><div class="jtasks">${all.map(s => `<a class="jtask" href="#/s/${s.id}/overview">${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>${esc(s.business_name)}</small></span>${sStatus(s)}${ICON.arrow}</a>`).join('')}</div>` };
+    if (k === 'tasks') return { wide: true, html: tasks.length ? `<p>Everything waiting on you:</p><div class="jtasks">${tasks.map(taskRow).join('')}</div>` : '<p>Nothing is waiting on you.</p>' };
+    if (k === 'behind') return { wide: true, html: behind.length ? `<p>${behind.length} student${behind.length > 1 ? 's are' : ' is'} behind:</p><div class="jtasks">${behind.map(s => `<a class="jtask bad" href="#/s/${s.id}/overview">${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>${esc(s.overdue.map(k2 => milestone(k2).title).join(', '))}</small></span>${ICON.arrow}</a>`).join('')}</div>` : '<p>Nobody is behind. 👍</p>' };
+    return { html: '' };
+  };
+  const th = chatThread(intro, reply);
+  const chips = [];
+  if (tasks[0]) chips.push(['', `Start: ${JOBS[tasks[0].k].short} for ${sFirst(tasks[0].s)}`, `#/s/${tasks[0].s.id}/overview`]);
+  if (tasks.length > 1) chips.push(['tasks', 'Show everything waiting on me']);
+  chips.push(['behind', 'Who is behind?'], ['all', 'Show all my students']);
+  return `<div class="lite jn guide">${sGuideHead(null)}<main class="jchat"><div class="jthread" aria-live="polite">${th.html}</div>${chipsHtml(chips, th.delay)}</main></div>`;
+}
+function sGuide(d, tab) {
+  const s = d.student, id = s.id, t = ['evidence', 'chat', 'marks'].includes(tab) ? tab : 'overview';
+  if (t !== 'overview') return `<div class="lite jn guide">${sGuideHead(d, t)}<main class="lwrap wide jan">${sTabBody(t, d)}</main></div>`;
+  const cur = currentJob(d), state = cur ? jobState(cur, d) : 'done', done = doneCount(d);
+  const intro = [`<p>This is <b>${esc(s.name)}</b>’s project at ${esc(s.business_name)}:</p><p class="jproj2">${esc(s.project_title || 'No title yet')}</p>`,
+    `<p>${esc(sFirst(s))} has finished <b>${done} of 4</b> steps.</p><span class="jmini-prog"><i style="--w:${done * 25}%"></i></span>`,
+    cur ? (state === 'later' ? `<p>Your next part is <b>${esc(JOBS[cur].title.toLowerCase())}</b>. ${esc(blockedBy(cur, d))}</p>` : `<p>Waiting on you: <b>${esc(JOBS[cur].title)}</b>.</p><span class="lchip ${stateTone(state)}">${esc(jobDue(cur, state))}</span>`) : '<p>All your parts for this student are done. 🎉</p>',
+    '<p>What would you like to do?</p>'];
+  const reply = (k, live) => {
+    const moved = '<p class="jmoved">This is open again further down.</p>';
+    if (k === 'job') return { wide: true, html: !live ? moved : cur ? `<p><b>${esc(JOBS[cur].title)}.</b> ${esc(JOBS[cur].what)}</p>${jobBody(cur, d)}` : '<p>Nothing left for you here.</p>' };
+    if (k === 'idea') return { wide: true, html: sProposal(d) };
+    if (k === 'proof') { const st = currentStage(d) || STAGES[3]; return { wide: true, html: `<p>Proof for <b>Step ${st.n} · ${esc(st.title)}</b>:</p>${lItems(st.items, d)}<a class="jlink" href="#/s/${id}/evidence">See all evidence ${ICON.arrow}</a>` }; }
+    if (k === 'marks') return { wide: true, html: !live ? moved : sMarks(d) };
+    if (k === 'msg') return { wide: true, html: !live ? moved : `<p>Write your message. ${esc(sFirst(s))} and the ${d.viewerRole === 'faculty' ? 'family member' : 'mentor'} will both see it.</p>${COMPOSE(d)}<a class="jlink" href="#/s/${id}/chat">See all messages ${ICON.arrow}</a>` };
+    return { html: '' };
+  };
+  const th = chatThread(intro, reply);
+  const chips = [];
+  if (cur && state !== 'later') chips.push(['job', `Do it: ${JOBS[cur].short}`]);
+  chips.push(['idea', 'Show the project idea'], ['proof', 'Show the latest proof'], ['marks', 'Marks'], ['msg', `Message ${sFirst(s)}`]);
+  if (S.students.length > 1) chips.push(['', 'Back to all students', '#/students']);
+  return `<div class="lite jn guide">${sGuideHead(d, t)}<main class="jchat"><div class="jthread" aria-live="polite">${th.html}</div>${chipsHtml(chips, th.delay)}</main></div>`;
+}
+
+function renderStaff(r) {
+  const D = S.design;
+  if (r.page === 'students') return ({ 1: sJourneyHome, 2: sPortalHome, 3: sBoardHome, 4: sGuideHome })[D]();
+  return ({ 1: sJourney, 2: sPortal, 3: sBoard, 4: sGuide })[D](S.detail, r.tab);
+}
+
 function renderLite(r) {
-  if (S.design !== '3' || !['overview', undefined].includes(r.tab)) S.jDrawer = null;
-  app.innerHTML = ({ 1: jJourney, 2: jPortal, 3: jBoard, 4: jGuide })[S.design](S.detail, r.tab);
+  if (S.design !== '3' || r.page !== 's' || !['overview', undefined].includes(r.tab)) S.jDrawer = null;
+  const ctx = r.page + ':' + (r.id || '');
+  if (S.gCtx !== ctx) { S.gCtx = ctx; S.gLog = []; S.gSeen = 0; }
+  app.innerHTML = S.me.role === 'student' ? ({ 1: jJourney, 2: jPortal, 3: jBoard, 4: jGuide })[S.design](S.detail, r.tab) : renderStaff(r);
 }
 
 // ----- Loading screens
@@ -1906,7 +2338,6 @@ document.addEventListener('click', (e) => {
       else await render();
       window.scrollTo(0, 0);
       setTimeout(hide, 200);
-      if (k !== 'c' && S.me && S.me.role !== 'student') toast('Designs 1–4 change the student screens. Sign in as a student to see them.', 'info', 4200);
     }, 700);
     return;
   }
