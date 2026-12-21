@@ -90,20 +90,20 @@ Faculty also get a flag when the owner's marks are much higher or lower than the
 
 ## Design switch (student screens)
 
-A floating **Design 1 2 3 4** switch (bottom-left) changes how the student's screens look. The choice is
-remembered in the browser. Faculty and business owners always see the classic screens.
+A floating **Design 1 2 3 4 C** switch (bottom centre) changes the student's screens. The choice is
+remembered in the browser. Faculty and business owners always see the classic screens. Each design is
+a different way of working, all in JAIN (Deemed-to-be University) colours, on the same data, uploads and rules.
 
-| | Design | Idea |
+| | Design | How the student works |
 |---|---|---|
-| 1 | Classic | The full interface: every panel on one screen. |
-| 2 | Focus | Only the next step: what to do, how to do it, an example, and one button. |
-| 3 | Guided steps | The semester as 4 steps (weeks 2, 7, 10, 14), each opening to show what, how and what to submit. |
-| 4 | Phone app | Phone-style screens with a bottom tab bar: Today, My work, Chat, Marks. |
+| 1 | Journey | A guided path: the four steps as a roadmap, with "You are here" open. |
+| 2 | Portal | A university-portal dashboard: sidebar, summary cards, "Do this next", a 14-week timeline. |
+| 3 | Task board | To do / Waiting for others / Done cards; clicking a card opens a side panel to do the work. |
+| 4 | Guide chat | A guide that asks one thing at a time, with tap-to-answer buttons. |
+| C | Classic | The original full interface. |
 
-All four use the same data, uploads and rules.
-
-Designs 2–4 also have three premium colour themes, picked with the round dots on the switch:
-**Ivory & Navy** (default), **Emerald & Brass** and **Plum & Rose gold**.
+The app opens with a JAIN-branded loading screen, and switching designs shows a short loader.
+The logos in `public/brand/` are JAIN's own, taken from jainuniversity.ac.in.
 
 ## Handy features
 

@@ -176,6 +176,7 @@ async function boot() {
   try { S.config = await api('GET', '/api/config'); }
   catch {
     app.innerHTML = `<p class="boot">Server not responding. In a terminal, run <b>npm run dev</b> inside the tristake-app folder, then reload.</p>`;
+    hideSplash();
     return;
   }
   if (S.config.dev) devReload();
@@ -183,7 +184,8 @@ async function boot() {
     S.me = (await api('GET', '/api/me')).user;
     await loadStudents();
   } catch { S.me = null; }
-  render();
+  await render();
+  hideSplash();
 }
 
 function devReload() {
@@ -222,7 +224,6 @@ async function render() {
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
   document.body.classList.toggle('lite-on', useLite());
-  Object.keys(THEMES).forEach(t => document.body.classList.toggle('th-' + t, S.theme === t));
   renderDesignSwitch();
   const run = animate;
   animate = false;
@@ -1389,24 +1390,31 @@ app.addEventListener('submit', async (e) => {
 
 
 // =====================================================================
-// Design switcher: four ways to show the student's screens.
-//   1 Classic · 2 Focus · 3 Guided steps · 4 Phone app
-// Designs 2–4 are lighter student views built on the same data and actions.
+// Student interfaces, in JAIN (Deemed-to-be University) colours.
+//   1 Journey · 2 Portal · 3 Task board · 4 Guide chat · C Classic
+// Four different kinds of screen on the same data, uploads and rules.
 // =====================================================================
 const DESIGNS = {
-  1: { name: 'Classic', hint: 'The full interface: every panel on one screen' },
-  2: { name: 'Focus', hint: 'One next step at a time, nothing else' },
-  3: { name: 'Guided steps', hint: 'The semester as four clear steps' },
-  4: { name: 'Phone app', hint: 'Phone-style screens with a bottom tab bar' }
+  1: { name: 'Journey', hint: 'A guided path through the four steps' },
+  2: { name: 'Portal', hint: 'A university-portal dashboard with a sidebar' },
+  3: { name: 'Task board', hint: 'To do, waiting and done, like a planner' },
+  4: { name: 'Guide chat', hint: 'A guide that walks you through one thing at a time' },
+  c: { name: 'Classic', hint: 'The original full interface' }
 };
-S.design = DESIGNS[localStorage.getItem('design')] ? localStorage.getItem('design') : '1';
-const useLite = () => S.me?.role === 'student' && S.design !== '1';
-const THEMES = {
-  navy: { name: 'Ivory & Navy', a: '#1f3a5f', g: '#b8935a' },
-  emerald: { name: 'Emerald & Brass', a: '#0f5a46', g: '#b08a3e' },
-  plum: { name: 'Plum & Rose gold', a: '#4a2a5e', g: '#c08a6c' }
+S.design = DESIGNS[localStorage.getItem('ui')] ? localStorage.getItem('ui') : '1';
+const useLite = () => S.me?.role === 'student' && S.design !== 'c';
+const JLOGO = '<img class="jlogo" src="/brand/jain-logo.png" alt="JAIN (Deemed-to-be University)" width="161" height="40">';
+const JLOGO_W = '<img class="jlogo" src="/brand/jain-logo-white.png" alt="JAIN (Deemed-to-be University)" width="162" height="40">';
+const JI = {
+  home: I('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>'),
+  path: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
+  board: I('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>'),
+  chat: I('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
+  star: I('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
+  cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  spark: I('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/>')
 };
-S.theme = THEMES[localStorage.getItem('theme')] ? localStorage.getItem('theme') : 'navy';
+S.gLog = []; S.gSeen = 0; S.jDrawer = null; S.jDrawerNew = false;
 
 // The student's semester in four steps, in plain words.
 const STAGES = [
@@ -1588,145 +1596,327 @@ function lMarks(d) {
     <div class="lcard"><h3>Your marks</h3><ul class="lmarks">${S.config.rubric.map(def => { const r = d.rubric.find(x => x.id === def.id); return `<li><span>${esc(def.title)}<small>${def.owner === 'owner' ? 'Family member' : 'Mentor'}</small></span><b>${r.score ?? '—'}<small>/${def.max}</small></b></li>`; }).join('')}</ul></div>`;
 }
 
-// ----- Design 2 · Focus
-function liteFocus(d, tab) {
-  const id = d.student.id, cur = currentStage(d);
-  const back = `<a class="lback" href="#/s/${id}/overview">← Back to my next step</a>`;
-  let main;
-  if (tab === 'work') main = `${back}<h2 class="lh">All my files</h2>${STAGES.map(st => `<div class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</div>`).join('')}`;
-  else if (tab === 'chat') main = `${back}<h2 class="lh">Messages</h2><div class="lcard">${lChat(d)}</div>`;
-  else if (tab === 'marks') main = `${back}<h2 class="lh">Marks</h2>${lMarks(d)}`;
-  else if (!cur) main = `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All four steps are done</h2><p>${d.student.grade_state === 'released' ? 'Well done. Your marks are out.' : 'Well done. Your marks appear once your mentor releases them.'}</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a></div>`;
-  else {
-    const state = stageState(cur, d);
-    main = `<div class="lcard hero ${stateTone(state)}" data-n="0${cur.n}">
-      <span class="lkick">Your next step · Step ${cur.n} of 4</span>
-      <h2>${esc(cur.title)}</h2>
-      <p class="lwhat">${esc(cur.what)}</p>
-      <span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>
-      ${state === 'now' || state === 'overdue' ? lHow(cur, true) : ''}
-      ${lAction(cur, d)}
-    </div>
-    ${cur.n === 1 && d.can.editBaseline ? `<div class="lcard"><h3>Also this week: rate your starting skills</h3><p class="lsub">1 = beginner, 5 = confident. This is not a mark.</p>${lSkills(d)}</div>` : ''}
-    <div class="lcard"><h3>Files for this step</h3><p class="lsub">Upload proof as you go. Each upload ticks the item.</p>${lItems(cur.items, d)}</div>`;
-  }
-  const dots = STAGES.map(st => { const s = stageState(st, d); return `<li class="${s} ${cur && st.n === cur.n ? 'cur' : ''}"><i>${s === 'done' ? ICON.check : st.n}</i><span>${esc(st.title)}</span><small>Wk ${st.week}</small></li>`; }).join('');
-  return `<div class="lite focus">
-    ${liteTop(d)}
-    <main class="lwrap">
-      ${tab === 'overview' ? `<p class="lhello">Hi ${esc(d.student.name.split(' ')[0])} 👋</p>` : ''}
-      ${main}
-      <ol class="ldots" aria-label="Your four steps">${dots}</ol>
-      <nav class="llinks"><a href="#/s/${id}/work">${ICON.file}All my files <b>${d.files.length}</b></a><a href="#/s/${id}/chat">${ICON.send}Messages <b>${d.comments.length}</b></a><a href="#/s/${id}/marks">${ICON.lock}Marks</a></nav>
-    </main>
-  </div>`;
-}
+// ----- helpers shared by the four designs
+const firstName = () => S.detail.student.name.split(' ')[0];
+const doneCount = (d) => STAGES.filter(st => stageState(st, d) === 'done').length;
+const isOpen = (key, dflt) => S.openTp.has(key) || (!S.openTp.has('x' + key) && dflt);
+const partOfDay = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
+const stateLabel = (st, state) => state === 'later' ? `Week ${st.week}` : dueText(st, state);
 
-// ----- Design 3 · Guided steps
-function liteSteps(d, tab) {
-  const id = d.student.id, cur = currentStage(d);
+function ring(done, total, size = 88) {
+  const pct = Math.round(done / total * 100);
+  return `<svg class="jring" viewBox="0 0 36 36" width="${size}" height="${size}" role="img" aria-label="${done} of ${total} steps done">
+    <g transform="rotate(-90 18 18)"><circle cx="18" cy="18" r="15.9" pathLength="100" class="bg"/><circle cx="18" cy="18" r="15.9" pathLength="100" class="fg" style="--off:${100 - pct}"/></g>
+    <text x="18" y="17.5" text-anchor="middle">${done}/${total}</text><text x="18" y="23.5" text-anchor="middle" class="sm">steps</text></svg>`;
+}
+function jTop(d) {
+  return `<header class="jtop">${JLOGO}<span class="jdiv"></span><span class="jtitle"><b>Family Business Project</b><small>BBA · Tri-Stakeholder assignment</small></span>
+    <span class="jwk">${JI.cal}Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
+    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+}
+function jTabs(id, tab, list, cls = '') {
+  return `<nav class="jtabs ${cls}">${list.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${tab === k ? 'on' : ''}">${ic || ''}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>`;
+}
+function stageBody(st, d) {
+  const state = stageState(st, d);
+  return `${lHow(st, state === 'now' || state === 'overdue')}
+    ${st.n === 1 && d.can.editBaseline ? `<h4>Rate your starting skills</h4><p class="lsub">1 = beginner, 5 = confident. This is not a mark.</p>${lSkills(d)}` : ''}
+    <h4>What to submit</h4>${lAction(st, d)}
+    <h4>Proof for this step</h4>${lItems(st.items, d)}`;
+}
+const allDone = (d) => `<div class="lcard center jdone">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All four steps are done</h2>
+  <p>${d.student.grade_state === 'released' ? 'Well done. Your marks are out.' : 'Well done. Your marks appear once your mentor releases them.'}</p>
+  <a class="lb primary" href="#/s/${d.student.id}/marks">See my marks</a></div>`;
+
+// ----- Design 1 · Journey: a guided path
+function jJourney(d, tab) {
+  const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
+  const t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
   let main;
-  if (tab === 'chat') main = `<div class="lcard">${lChat(d)}</div>`;
-  else if (tab === 'marks') main = lMarks(d);
-  else {
-    main = `<ol class="lstepper">${STAGES.map(st => {
-      const state = stageState(st, d), key = 'st' + st.n;
-      const open = S.openTp.has(key) || (!S.openTp.has('x' + key) && cur && st.n === cur.n);
-      return `<li class="lstep ${state} ${open ? 'open' : ''}">
-        <button type="button" class="lsh" data-act="lstep" data-key="${key}" aria-expanded="${open}">
-          <i class="lnum">${state === 'done' ? ICON.check : st.n}</i>
-          <span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week} · ${esc(st.what)}</small></span>
-          <span class="lchip ${stateTone(state)}">${esc(state === 'later' ? `Week ${st.week}` : dueText(st, state))}</span>
-        </button>
-        ${open ? `<div class="lsb">
-          ${lHow(st, state !== 'done')}
-          ${st.n === 1 && d.can.editBaseline ? `<h4>Rate your starting skills</h4><p class="lsub">1 = beginner, 5 = confident. This is not a mark.</p>${lSkills(d)}` : ''}
-          <h4>What to submit</h4>${lAction(st, d)}
-          <h4>Proof for this step</h4>${lItems(st.items, d)}
-        </div>` : ''}
-      </li>`;
+  if (t === 'chat') main = `<div class="lcard">${lChat(d)}</div>`;
+  else if (t === 'marks') main = lMarks(d);
+  else main = `${cur ? '' : allDone(d)}<ol class="jpath">${STAGES.map(st => {
+      const state = stageState(st, d), key = 'st' + st.n, here = cur && st.n === cur.n, open = isOpen(key, here);
+      return `<li class="jstop ${state} ${here ? 'cur' : ''}">
+        <span class="jpin">${state === 'done' ? ICON.check : st.n}</span>
+        <div class="jstopc">
+          <button type="button" class="jsh" data-act="lstep" data-key="${key}" aria-expanded="${open}">
+            <span>${here ? '<em>You are here</em>' : ''}<b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week} · ${esc(st.what)}</small></span>
+            <span class="lchip ${stateTone(state)}">${esc(stateLabel(st, state))}</span>
+          </button>
+          ${open ? `<div class="jsb">${stageBody(st, d)}</div>` : ''}
+        </div></li>`;
     }).join('')}</ol>`;
-  }
-  const done = STAGES.filter(st => stageState(st, d) === 'done').length;
-  return `<div class="lite steps">
-    ${liteTop(d)}
-    <main class="lwrap wide">
-      <header class="lph"><div><span class="lkick">${esc(d.student.business_name)}</span><h1>${esc(d.student.project_title || 'Your family business project')}</h1>
-        <div class="lprog"><i style="width:${done / 4 * 100}%"></i></div><small>${done} of 4 steps done · week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></div>
-        <nav class="lseg"><a href="#/s/${id}/overview" class="${tab !== 'chat' && tab !== 'marks' ? 'on' : ''}">Steps</a><a href="#/s/${id}/chat" class="${tab === 'chat' ? 'on' : ''}">Messages${d.comments.length ? ` <b>${d.comments.length}</b>` : ''}</a><a href="#/s/${id}/marks" class="${tab === 'marks' ? 'on' : ''}">Marks</a></nav>
-      </header>
-      ${main}
-    </main>
-  </div>`;
+  const state = cur ? stageState(cur, d) : 'done';
+  return `<div class="lite jn journey">${jTop(d)}
+    <section class="jhero"><div class="jhero-c">
+      <div class="jhero-in"><div>
+        <span class="jkick">${esc(s.business_name)}</span>
+        <h1>Hi ${esc(firstName())} 👋</h1>
+        <p>${cur ? `Your next step: <b>${esc(cur.title)}</b> · ${esc(dueText(cur, state))}` : 'You have finished every step.'}</p>
+        <p class="jproj">${esc(s.project_title || 'Your family business project')}</p>
+      </div>${ring(done, 4)}</div>
+      ${jTabs(id, t, [['overview', 'My path', JI.path], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}
+    </div></section>
+    <main class="lwrap wide jan">${main}</main></div>`;
 }
 
-// ----- Design 4 · Phone app
-function litePhone(d, tab) {
-  const id = d.student.id, cur = currentStage(d);
-  let main, title;
-  if (tab === 'work') {
-    title = 'My work';
-    main = STAGES.map(st => `<section class="lsec"><h3>Step ${st.n} · ${esc(st.title)} <span class="lchip ${stateTone(stageState(st, d))}">${stageState(st, d) === 'done' ? 'Done' : 'Wk ' + st.week}</span></h3>${lItems(st.items, d)}</section>`).join('');
-  } else if (tab === 'chat') { title = 'Chat'; main = lChat(d); }
-  else if (tab === 'marks') { title = 'Marks'; main = lMarks(d); }
+// ----- Design 2 · Portal: a university dashboard
+function timeline(d) {
+  const W = S.config.totalWeeks, w = S.config.currentWeek, at = Object.fromEntries(STAGES.map(st => [st.week, st]));
+  return `<div class="jtl" style="--n:${W}">${Array.from({ length: W }, (_, i) => {
+    const wk = i + 1, st = at[wk], state = st ? stageState(st, d) : '';
+    return `<div class="jwkc ${wk < w ? 'past' : ''} ${wk === w ? 'now' : ''} ${st ? 'ms s-' + state : ''}" title="Week ${wk}${st ? ' · ' + esc(st.title) : ''}"><i></i><span>${wk}</span>${st ? `<em>${esc(st.title)}</em>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function jPortal(d, tab) {
+  const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
+  const w = S.config.currentWeek, W = S.config.totalWeeks;
+  const nav = [['overview', 'Dashboard', JI.home], ['work', 'My steps', JI.path], ['files', 'My files', ICON.file, d.files.length], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]];
+  const t = nav.some(n => n[0] === tab) ? tab : 'overview';
+  let main;
+  if (t === 'work') {
+    main = `<h1 class="jh">My steps</h1><p class="jsub2">Open a step to see how to do it and what to submit.</p>${STAGES.map(st => {
+      const state = stageState(st, d), key = 'pst' + st.n, open = isOpen(key, cur && st.n === cur.n);
+      return `<section class="lcard jrow ${state}"><button type="button" class="jsh" data-act="lstep" data-key="${key}" aria-expanded="${open}">
+          <span class="jpin sm">${state === 'done' ? ICON.check : st.n}</span>
+          <span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week} · ${esc(st.what)}</small></span>
+          <span class="lchip ${stateTone(state)}">${esc(stateLabel(st, state))}</span></button>
+        ${open ? `<div class="jsb">${stageBody(st, d)}</div>` : ''}</section>`;
+    }).join('')}`;
+  } else if (t === 'files') {
+    main = `<h1 class="jh">My files</h1><p class="jsub2">Upload proof against each item. Each upload ticks it.</p>${STAGES.map(st => `<section class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</section>`).join('')}`;
+  } else if (t === 'chat') main = `<h1 class="jh">Messages</h1><div class="lcard">${lChat(d)}</div>`;
+  else if (t === 'marks') main = `<h1 class="jh">Marks</h1>${lMarks(d)}`;
   else {
-    title = 'Today';
     const state = cur ? stageState(cur, d) : 'done';
-    const next = cur ? STAGES.filter(st => st.n > cur.n) : [];
-    const last = d.comments[d.comments.length - 1];
-    main = `<p class="lhello">Hi ${esc(d.student.name.split(' ')[0])} 👋<small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></p>
-      ${cur ? `<div class="lcard hero ${stateTone(state)}" data-n="0${cur.n}"><span class="lkick">Step ${cur.n} of 4 · ${esc(dueText(cur, state))}</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
-        ${state === 'now' || state === 'overdue' ? lHow(cur, false) : ''}${lAction(cur, d)}</div>
-        <section class="lsec"><h3>Files for this step</h3>${lItems(cur.items, d)}</section>`
-        : `<div class="lcard hero center">${ICON.check.replace('<svg', '<svg width="36" height="36"')}<h2>All four steps are done</h2>${d.student.grade_state === 'released' ? `<p>Your marks are out.</p><a class="lb primary" href="#/s/${id}/marks">See my marks</a>` : '<p>Your marks appear here once your mentor releases them.</p>'}</div>`}
-      ${next.length ? `<h3 class="lh3">Coming up</h3><ul class="lnext">${next.map(st => `<li><i>${st.n}</i><span><b>${esc(st.title)}</b><small>Week ${st.week}</small></span></li>`).join('')}</ul>` : ''}
-      ${last ? `<h3 class="lh3">Latest message</h3><a class="lcard lpeek" href="#/s/${id}/chat">${avatar(last.name, last.role)}<span><b>${esc(last.name === S.me.name ? 'You' : last.name)}</b><small>${esc(last.text)}</small></span></a>` : ''}`;
+    const ticked = d.checklist.items.filter(i => i.done).length, items = d.checklist.items.length;
+    const recent = d.comments.slice(-3).reverse();
+    main = `<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
+      <div class="jstats">
+        <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 steps done</small><i class="jbar"><i style="--w:${done / 4 * 100}%"></i></i></div>
+        <div class="jstat"><span>${ICON.check}</span><b data-count="${ticked}">${ticked}</b><small>of ${items} proof items ticked</small><i class="jbar"><i style="--w:${ticked / items * 100}%"></i></i></div>
+        <div class="jstat"><span>${ICON.file}</span><b data-count="${d.files.length}">${d.files.length}</b><small>files uploaded</small></div>
+        <div class="jstat ${state === 'overdue' ? 'bad' : ''}"><span>${JI.cal}</span><b>${cur ? 'Week ' + cur.week : '—'}</b><small>${cur ? esc(dueText(cur, state)) : 'Nothing left to submit'}</small></div>
+      </div>
+      <div class="jgrid">
+        <div class="jcol">
+          ${cur ? `<section class="lcard jnext"><span class="jkick">Do this next · Step ${cur.n} of 4</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
+            <span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>
+            <div class="jnext-a"><a class="lb primary" href="#/s/${id}/work">${ICON.arrow}Open this step</a><a class="lb" href="#/s/${id}/files">${ICON.upload}Upload proof</a></div></section>` : allDone(d)}
+          <section class="lcard"><h3>Semester timeline</h3><p class="lsub">Week ${w} of ${W}. The tall marks are the four steps.</p>${timeline(d)}</section>
+        </div>
+        <aside class="jcol">
+          <section class="lcard"><h3>Your team</h3><ul class="jteam">
+            <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · gives 70 marks</small></span></li>
+            <li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>Family member · gives 30 marks</small></span></li></ul></section>
+          <section class="lcard"><h3>Latest messages</h3>${recent.length ? `<ul class="jmini">${recent.map(c => `<li>${avatar(c.name, c.role)}<span><b>${esc(c.name === S.me.name ? 'You' : c.name)}</b><small>${esc(c.text)}</small></span></li>`).join('')}</ul>` : '<p class="lempty">No messages yet.</p>'}
+            <a class="jlink" href="#/s/${id}/chat">Open messages ${ICON.arrow}</a></section>
+        </aside>
+      </div>`;
   }
-  const tabs = [['overview', 'Today', ICON.project], ['work', 'My work', ICON.file], ['chat', 'Chat', ICON.send], ['marks', 'Marks', ICON.lock]];
-  return `<div class="lite phone">
-    <header class="lpt"><b>${esc(title)}</b><button class="lacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}</button></header>
-    <main class="lwrap">${main}</main>
-    <nav class="lbar">${tabs.map(([k, l, ic]) => `<a href="#/s/${id}/${k}" class="${(tab === k || (k === 'overview' && !['work', 'chat', 'marks'].includes(tab))) ? 'on' : ''}">${ic}<span>${l}</span></a>`).join('')}</nav>
-  </div>`;
+  return `<div class="lite jn portal">
+    <aside class="jside">${JLOGO_W}<p class="jside-t">Family Business Project</p>
+      <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
+      <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="logout" title="Switch account" aria-label="Switch account">${ICON.arrow}</button></div>
+    </aside>
+    <main class="jmain jan">${main}</main></div>`;
 }
 
-function liteTop(d) {
-  return `<header class="ltop"><span class="lbrand">${LOGO}<b>Family Business Project</b></span>
-    <span class="lwk">Week ${S.config.currentWeek} of ${S.config.totalWeeks}</span>
-    <button class="lacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(S.me.name.split(' ')[0])}</span></button></header>`;
+// ----- Design 3 · Task board
+const SUBMIT_TITLE = { s_pitch: 'Send your project idea', s_mid: 'Submit your mid-point check-in', s_defence: 'Present to the panel' };
+function boardCards(d) {
+  const cards = [], map = Object.fromEntries(d.checklist.items.map(i => [i.id, i]));
+  for (const st of STAGES) {
+    const state = stageState(st, d);
+    if (state === 'later') { cards.push({ col: 'later', id: 'st' + st.n, kind: 'stage', st, title: st.title, sub: `Opens around week ${st.week} · ${st.items.length} proof items` }); continue; }
+    const wait = waitingOn(st, d);
+    cards.push({
+      col: state === 'done' ? 'done' : state === 'waiting' ? 'wait' : 'todo', id: 'st' + st.n, kind: 'stage', st, tone: stateTone(state),
+      title: st.action ? SUBMIT_TITLE[st.action] : 'Run your trial for 3–4 weeks',
+      sub: state === 'waiting' ? `Waiting for ${wait.join(' and ')}` : dueText(st, state)
+    });
+    if (!st.action && state !== 'done') for (const w of wait) cards.push({ col: 'wait', id: 'st' + st.n, kind: 'stage', st, tone: 'wait', title: w[0].toUpperCase() + w.slice(1), sub: 'Happens during your trial' });
+    for (const it of st.items) {
+      const done = map[it]?.done;
+      cards.push({ col: done ? 'done' : 'todo', id: 'it:' + it, kind: 'item', st, tone: done ? 'good' : '', title: itemText(it), sub: `Proof for step ${st.n}`, files: d.files.filter(f => f.item_id === it).length });
+    }
+  }
+  return cards;
+}
+const cardHtml = (c) => `<button type="button" class="jcard ${c.kind} ${c.tone || ''} ${c.col === 'later' ? 'lock' : ''}" data-jcard="${c.id}">
+  <span class="jtag">${c.kind === 'stage' ? `Step ${c.st.n}` : 'Proof'}</span><b>${esc(c.title)}</b><small>${esc(c.sub)}</small>
+  ${c.files ? `<span class="jfc">${ICON.file}${c.files} file${c.files > 1 ? 's' : ''}</span>` : ''}</button>`;
+function boardDrawer(d) {
+  const k = S.jDrawer;
+  if (!k) return '';
+  let title, body;
+  if (k.startsWith('st')) {
+    const st = STAGES[Number(k.slice(2)) - 1], state = stageState(st, d);
+    title = `Step ${st.n} · ${st.title}`;
+    body = `<p class="lwhat">${esc(st.what)}</p><span class="lchip ${stateTone(state)}">${esc(stateLabel(st, state))}</span>
+      ${state === 'later' ? `<div class="lwait">${ICON.lock}<div><b>Opens later.</b><span>Finish the earlier steps first. Here is what it will involve.</span></div></div>${lHow(st, true)}` : stageBody(st, d)}`;
+  } else {
+    const it = k.slice(3), st = STAGES.find(x => x.items.includes(it));
+    if (!st) { S.jDrawer = null; return ''; }
+    title = 'Proof item';
+    body = `<p class="lwhat">${esc(itemText(it))}</p><p class="lsub">Part of step ${st.n} · ${esc(st.title)}. Upload a file to tick it, or tick it yourself.</p>${lItems([it], d)}${lHow(st, false)}`;
+  }
+  const enter = S.jDrawerNew ? 'enter' : '';
+  return `<div class="jscrim ${enter}" data-jclose></div><aside class="jdrawer ${enter}" role="dialog" aria-label="${esc(title)}">
+    <header><b>${esc(title)}</b><button type="button" class="jx" data-jclose aria-label="Close">${ICON.x}</button></header><div class="jdb">${body}</div></aside>`;
+}
+function jBoard(d, tab) {
+  const id = d.student.id, s = d.student, t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
+  let main;
+  if (t === 'chat') main = `<div class="lcard jnarrow">${lChat(d)}</div>`;
+  else if (t === 'marks') main = `<div class="jnarrow">${lMarks(d)}</div>`;
+  else {
+    const cards = boardCards(d);
+    const col = (key, label, hint) => {
+      let list = cards.filter(c => c.col === key);
+      const total = list.length, all = key !== 'done' || S.openTp.has('bdone');
+      if (!all) list = list.slice(0, 4);
+      return `<section class="jcolb ${key}"><header><b>${label}</b><span>${total}</span></header><p>${hint}</p>
+        <div class="jcards">${list.map(cardHtml).join('') || '<p class="lempty">Nothing here right now.</p>'}</div>
+        ${key === 'done' && total > 4 ? `<button type="button" class="jmore" data-act="lstep" data-key="bdone" aria-expanded="${all}">${all ? 'Show fewer' : `Show all ${total}`}</button>` : ''}</section>`;
+    };
+    const later = cards.filter(c => c.col === 'later');
+    main = `<div class="jboard">${col('todo', 'To do', 'Your jobs right now. Click a card to start.')}${col('wait', 'Waiting for others', 'Sent. Your mentor or family member is next.')}${col('done', 'Done', 'Finished and ticked.')}</div>
+      ${later.length ? `<section class="jlater"><h3>Coming later</h3>${later.map(cardHtml).join('')}</section>` : ''}`;
+  }
+  return `<div class="lite jn board">${jTop(d)}
+    <section class="jbhead"><div class="jbhead-c"><div><span class="jkick">${esc(s.business_name)}</span><h1>${t === 'chat' ? 'Messages' : t === 'marks' ? 'Marks' : 'My task board'}</h1>
+      <p>${t === 'overview' ? 'Everything you need to do, in one place. Click any card.' : esc(s.project_title || '')}</p></div>
+      ${jTabs(id, t, [['overview', 'Board', JI.board], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]])}</div></section>
+    <main class="jboardw jan">${main}</main>${t === 'overview' ? boardDrawer(d) : ''}</div>`;
+}
+
+// ----- Design 4 · Guide chat: one question at a time
+const COMPOSE = () => `<form id="commentForm" class="lcompose"><label class="sr" for="commentText">Message</label><textarea id="commentText" rows="2" maxlength="2000" placeholder="Write to your mentor and family member…"></textarea><button class="lb primary" type="submit" aria-label="Send">${ICON.send}<span>Send</span></button></form>`;
+function guideReply(k, d, live) {
+  const cur = currentStage(d), s = d.student, moved = '<p class="jmoved">This is open again further down.</p>';
+  switch (k) {
+    case 'how': return { html: cur ? `<p>Here is how to do <b>${esc(cur.title)}</b>:</p><ol class="jol">${cur.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol><p class="lex"><b>Example</b> ${esc(cur.example)}</p>` : '<p>You have finished every step.</p>' };
+    case 'submit': return { wide: true, html: !live ? moved : cur ? `<p>${cur.action === 's_pitch' ? 'Fill in your project idea and save it. Then send it to your mentor.' : 'Add a short note and any files, then submit.'}</p>${lAction(cur, d)}` : '' };
+    case 'proof': return { wide: true, html: !live ? moved : cur ? `<p>Upload proof for <b>${esc(cur.title)}</b>. Each upload ticks the item.</p>${lItems(cur.items, d)}` : '' };
+    case 'skills': return { wide: true, html: !live ? moved : `<p>Rate yourself from 1 (beginner) to 5 (confident). This is your starting point, not a mark.</p>${lSkills(d)}` };
+    case 'next': {
+      const nx = cur ? STAGES.filter(st => st.n > cur.n) : [];
+      return { html: nx.length ? `<p>After this step:</p><ul class="jol">${nx.map(st => `<li><b>Step ${st.n} · ${esc(st.title)}</b>, week ${st.week}. ${esc(st.what)}</li>`).join('')}</ul>` : '<p>This is the last step. After it, your mentor and family member give your marks.</p>' };
+    }
+    case 'mentor': return { wide: true, html: !live ? moved : `<p>Write your message. ${esc(s.faculty.name)} and ${esc(s.owner.name)} will both see it.</p>${COMPOSE()}<a class="jlink" href="#/s/${s.id}/chat">See all messages ${ICON.arrow}</a>` };
+    case 'marks': return { wide: true, html: !live ? moved : lMarks(d) };
+  }
+  return { html: '' };
+}
+function jGuide(d, tab) {
+  const id = d.student.id, cur = currentStage(d), done = doneCount(d), s = d.student;
+  const w = S.config.currentWeek, W = S.config.totalWeeks, t = ['chat', 'marks'].includes(tab) ? tab : 'overview';
+  const head = `<header class="jgh">${JLOGO}<span class="jdiv"></span>
+    <span class="jbot"><i class="jav">${JI.spark}</i><span><b>Project Guide</b><small><i class="jon"></i>Online · week ${w} of ${W}</small></span></span>
+    ${jTabs(id, t, [['overview', 'Guide', JI.spark], ['chat', 'Messages', JI.chat, d.comments.length], ['marks', 'Marks', JI.star]], 'light')}
+    <button class="jacct" data-act="logout" title="Switch account">${avatar(S.me.name, 'student')}<span>${esc(firstName())}</span></button></header>`;
+  if (t !== 'overview') return `<div class="lite jn guide">${head}<main class="lwrap wide jan">${t === 'chat' ? `<div class="lcard">${lChat(d)}</div>` : lMarks(d)}</main></div>`;
+
+  const state = cur ? stageState(cur, d) : 'done';
+  const intro = [
+    `<p>Hi ${esc(firstName())} 👋 I'm your project guide. It's <b>week ${w} of ${W}</b>.</p>`,
+    `<p>You have finished <b>${done} of 4</b> steps.</p><span class="jmini-prog"><i style="--w:${done * 25}%"></i></span>`
+  ];
+  if (cur) {
+    intro.push(`<p>Right now: <b>Step ${cur.n} · ${esc(cur.title)}</b>. ${esc(cur.what)}</p><span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>`);
+    if (state === 'waiting') intro.push(`<p>You have sent this step. Now waiting for ${waitingOn(cur, d).map(esc).join(' and ')}.</p>`);
+  } else intro.push('<p>All four steps are done. Well done! 🎉</p>');
+  intro.push('<p>What would you like to do? Tap an option below.</p>');
+
+  const list = [...intro.map(html => ({ html })), ...S.gLog];
+  const lastAt = {};
+  list.forEach((m, i) => { if (m.bot) lastAt[m.bot] = i; });
+  let delay = 0;
+  const thread = list.map((m, i) => {
+    const fresh = i >= S.gSeen, dl = fresh ? delay : 0;
+    if (fresh) delay += m.me ? 200 : 850;
+    if (m.me) return `<div class="jb me ${fresh ? 'new' : ''}" style="--d:${dl}ms"><div>${esc(m.me)}</div></div>`;
+    const r = m.bot ? guideReply(m.bot, d, lastAt[m.bot] === i) : { html: m.html };
+    return `<div class="jb bot ${r.wide ? 'wide' : ''} ${fresh ? 'new' : ''}" style="--d:${dl}ms"><i class="jav">${JI.spark}</i><div><span class="jdots"><i></i><i></i><i></i></span><div class="jbc">${r.html}</div></div></div>`;
+  }).join('');
+  S.gSeen = list.length;
+
+  const chips = [];
+  if (cur) {
+    if (cur.action && (state === 'now' || state === 'overdue')) chips.push(['submit', cur.action === 's_pitch' ? 'Fill in my project idea' : 'Submit this step']);
+    if (state === 'now' || state === 'overdue') chips.push(['how', 'Show me how']);
+    chips.push(['proof', 'Upload proof']);
+    if (cur.n === 1 && d.can.editBaseline) chips.push(['skills', 'Rate my starting skills']);
+    chips.push(['next', 'What comes after this?']);
+  }
+  chips.push(['mentor', 'Message my mentor'], ['marks', 'My marks']);
+  return `<div class="lite jn guide">${head}
+    <main class="jchat"><div class="jthread" aria-live="polite">${thread}</div>
+      <div class="jchips" style="--d:${delay}ms">${chips.map(([k, l], i) => `<button type="button" class="jchip ${i === 0 ? 'hot' : ''}" data-gchip="${k}">${esc(l)}</button>`).join('')}</div></main></div>`;
 }
 
 function renderLite(r) {
-  const d = S.detail;
-  const html = { 2: liteFocus, 3: liteSteps, 4: litePhone }[S.design](d, r.tab);
-  app.innerHTML = html;
+  if (S.design !== '3' || !['overview', undefined].includes(r.tab)) S.jDrawer = null;
+  app.innerHTML = ({ 1: jJourney, 2: jPortal, 3: jBoard, 4: jGuide })[S.design](S.detail, r.tab);
+}
+
+// ----- Loading screens
+const T0 = performance.now();
+function hideSplash() {
+  const sp = document.getElementById('splash');
+  if (!sp || sp.dataset.out) return;
+  sp.dataset.out = '1';
+  setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 600); }, Math.max(0, 1400 - (performance.now() - T0)));
+}
+function showLoader(label) {
+  let el = document.getElementById('jload');
+  if (!el) { el = document.createElement('div'); el.id = 'jload'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="jl-in"><img src="/brand/jain-logo.png" alt="" width="161" height="40"><span class="jl-spin"></span><b>${esc(label)}</b><small>Loading…</small></div>`;
+  void el.offsetWidth;
+  el.classList.add('on');
+  return () => el.classList.remove('on');
 }
 
 // The floating switch, on every screen.
 function renderDesignSwitch() {
   let el = document.getElementById('designSwitch');
   if (!el) { el = document.createElement('div'); el.id = 'designSwitch'; document.body.appendChild(el); }
-  el.className = `dswitch ${useLite() && S.design === '4' ? 'up' : ''}`;
-  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>${S.design !== '1' ? `<span class="sep"></span>${Object.entries(THEMES).map(([k, t]) => `<button type="button" data-theme="${k}" class="th ${S.theme === k ? 'on' : ''}" style="--a:${t.a};--g:${t.g}" title="Theme: ${esc(t.name)}" aria-label="Theme: ${esc(t.name)}" aria-pressed="${S.theme === k}"></button>`).join('')}` : ''}`;
+  el.className = 'dswitch';
+  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k === 'c' ? 'Classic' : 'Design ' + k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k === 'c' ? 'C' : k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>`;
 }
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('#designSwitch [data-theme]');
-  if (t) {
-    S.theme = t.dataset.theme; localStorage.setItem('theme', S.theme);
-    toast(`Theme · ${THEMES[S.theme].name}`, 'info', 1600); after(); return;
-  }
   const b = e.target.closest('#designSwitch [data-design]');
-  if (!b) return;
-  const k = b.dataset.design;
-  if (k === S.design) return;
-  S.design = k;
-  localStorage.setItem('design', k);
-  toast(`Design ${k} · ${DESIGNS[k].name}`, 'info', 1800);
-  if (k !== '1' && S.me && S.me.role !== 'student') toast('Designs 2–4 change the student screens. Sign in as a student to see them.', 'info', 4200);
-  animate = true;
-  const r = route();
-  if (r.page === 's' && r.tab !== 'overview') return go(`#/s/${r.id}/overview`);
-  render();
+  if (b) {
+    const k = b.dataset.design;
+    if (k === S.design) return;
+    S.design = k; localStorage.setItem('ui', k); S.jDrawer = null;
+    const label = `${k === 'c' ? 'Classic' : 'Design ' + k} · ${DESIGNS[k].name}`;
+    const hide = showLoader(label);
+    setTimeout(async () => {
+      animate = true;
+      const r = route();
+      if (r.page === 's' && r.tab !== 'overview') location.hash = `#/s/${r.id}/overview`;
+      else await render();
+      window.scrollTo(0, 0);
+      setTimeout(hide, 200);
+      if (k !== 'c' && S.me && S.me.role !== 'student') toast('Designs 1–4 change the student screens. Sign in as a student to see them.', 'info', 4200);
+    }, 700);
+    return;
+  }
+  const c = e.target.closest('[data-jcard]');
+  if (c) { S.jDrawer = c.dataset.jcard; S.jDrawerNew = true; animate = false; render().then(() => { S.jDrawerNew = false; }); return; }
+  if (e.target.closest('[data-jclose]')) { S.jDrawer = null; animate = false; render(); return; }
+  const g = e.target.closest('[data-gchip]');
+  if (g) {
+    S.gLog.push({ me: g.textContent.trim() }, { bot: g.dataset.gchip });
+    animate = false;
+    render().then(() => { const m = document.querySelectorAll('.jb.me'); m[m.length - 1]?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && S.jDrawer) { S.jDrawer = null; animate = false; render(); }
 });
 
 boot();
