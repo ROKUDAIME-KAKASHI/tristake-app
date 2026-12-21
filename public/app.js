@@ -1247,7 +1247,7 @@ app.addEventListener('click', async (e) => {
     let value = null;
     if (act === 'rate') {
       const n = Number(el.dataset.n), r = el.getBoundingClientRect();
-      value = (e.clientX - r.left) < r.width / 2 && n > 1 ? n - 0.5 : n;
+      value = el.dataset.whole ? n : (e.clientX - r.left) < r.width / 2 && n > 1 ? n - 0.5 : n;
     }
     return mutate('PUT', `/api/students/${sid}/competence`, { compId: el.dataset.comp, value }, value === null ? 'Rating cleared' : `${comp(el.dataset.comp).label}: ${value.toFixed(1)}/5 saved`);
   }
@@ -1569,11 +1569,16 @@ function lHow(st, open = true) {
   return `<details class="lhow" ${open ? 'open' : ''}><summary>How to do it</summary><ol>${st.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol>
     <p class="lex"><b>Example</b> ${esc(st.example)}</p></details>`;
 }
+// Five numbered circles; the filled ones show the rating.
+function lRate(c, editable) {
+  const v = c.baseline === null ? null : Math.round(c.baseline);
+  return `<div class="lrate" role="group" aria-label="${esc(comp(c.id).label)}: starting rating">${[1, 2, 3, 4, 5].map(n => `<button type="button" ${editable ? `data-act="rate" data-whole="1" data-comp="${c.id}" data-n="${n}"` : 'disabled'} class="${v !== null && n < v ? 'fill' : ''} ${v === n ? 'on' : ''}" aria-pressed="${v === n}" aria-label="${n} of 5">${n}</button>`).join('')}</div>`;
+}
 function lSkills(d) {
   const editable = d.can.editBaseline;
   return `<div class="lskills">${d.competence.map(c => {
     const def = comp(c.id);
-    return `<div><span><b>${esc(def.label)}</b><small>${esc(def.desc)}</small></span>${editable ? rateCtl(c, 'baseline', 'var(--student)') : pips(c.baseline, 'var(--student)')}</div>`;
+    return `<div><span><b>${esc(def.label)}</b><small>${esc(def.desc)}</small></span>${lRate(c, editable)}</div>`;
   }).join('')}</div>`;
 }
 function lChat(d) {

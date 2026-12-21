@@ -1181,3 +1181,64 @@ body:not(.still) :is(.jan, .jstats, .jcol, .jpath, .jcards, .jlater, .jside nav)
 .jscrim { z-index: 69; } .jdrawer { z-index: 70; }
 .jtabs a { white-space: nowrap; }
 @media (max-width: 420px) { .jtabs a { padding: 8px 11px; } .jhero .jtabs a svg { display: none; } }
+
+/* =====================================================================
+   One size scale for designs 1–4
+   Icons: 16 small · 18 in controls · 20 in tiles/markers
+   Controls: 28 ticks/pills · 36 icon buttons · 40 tabs/uploads/account · 44 main buttons
+   Avatars: 32 in bars · 36 in lists
+   ===================================================================== */
+.lite .jwk svg, .lite .jlink svg, .lite .lx svg, .lite .jfc svg, .lite .lev svg { width: 16px; height: 16px; }
+.lite .jtabs a svg, .lite .jside nav a svg, .lite .lb svg, .lite .lup svg, .lite .jx svg, .lite .lhow summary svg, .lite .jpin.sm svg { width: 18px; height: 18px; }
+.lite .jpin svg, .lite .jstat > span svg, .lite .lwait svg, .lite .jav svg { width: 20px; height: 20px; }
+.lite .lcheck svg { width: 16px; height: 16px; }
+.lite .lcard.center > svg { width: 40px; height: 40px; color: var(--jr); }
+.lite .lwait svg { margin-top: 1px; }
+
+.lite .jtabs a { height: 40px; padding: 0 16px; }
+.lite .jacct { height: 40px; padding: 3px 14px 3px 3px; }
+.lite .jx { width: 36px; height: 36px; }
+.lite .lb { height: 44px; min-height: 44px; padding: 0 18px; }
+.lite .lup { height: 40px; padding: 0 14px; }
+.lite .lcheck { width: 28px; height: 28px; margin-top: -2px; }
+.lite .lchip { height: 28px; padding: 0 12px; }
+.lite .jwk { height: 36px; padding: 0 14px; }
+.lite .jchip { height: 42px; padding: 0 18px; display: inline-flex; align-items: center; }
+.lite .jstat > span { width: 40px; height: 40px; }
+.lite .jpin { width: 44px; height: 44px; }
+.lite .jpin.sm { width: 36px; height: 36px; }
+
+.lite .av { display: grid; place-items: center; flex: none; }
+.lite .jacct .av, .lite .jside-me .av { width: 32px; height: 32px; font-size: 11px; }
+.lite .jteam .av, .lite .jmini .av, .lite .lmsg .av { width: 36px; height: 36px; font-size: 12px; }
+.jside-me > .av { flex: none; }
+.jside-me > span:not(.av) { flex: 1; }
+
+/* rating: five numbered circles in a row */
+.lrate { display: inline-flex; gap: 6px; flex: none; }
+.lrate button { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 1.5px solid var(--jline); background: #fff; color: var(--jmute);
+  font: 600 14px/1 var(--sans); cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .15s; }
+.lrate button:hover:not(:disabled) { border-color: var(--jr); color: var(--jr); transform: translateY(-1px); }
+.lrate button.fill { background: var(--jsoft); border-color: #b9cbe8; color: var(--jb); }
+.lrate button.on { background: var(--jb); border-color: var(--jb); color: #fff; box-shadow: 0 6px 14px -8px rgba(13, 59, 133, .8); }
+.lrate button:disabled { cursor: default; }
+.lskills > div > span { flex: 1; min-width: 200px; }
+
+/* board: even cards, page stays still behind the side panel */
+.jcard { min-height: 108px; }
+body:has(.jdrawer) { overflow: hidden; }
+
+/* phones */
+@media (max-width: 760px) {
+  .jbot small { display: none; }
+  .lite .jav { width: 30px; height: 30px; } .lite .jav svg { width: 16px; height: 16px; }
+  .lite .jgh .jtabs a { padding: 0 12px; }
+  .jchips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 12px 18px 72px; scrollbar-width: none; }
+  .jchips::-webkit-scrollbar { display: none; }
+  .jchip { flex: none; }
+  .jcard { min-height: 0; }
+  .lrate button { width: 34px; height: 34px; }
+}
+.jtabs b { flex: none; min-width: 18px; text-align: center; }
+.jbot b { white-space: nowrap; }
+.jstat::after { display: none; }
