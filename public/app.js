@@ -127,6 +127,7 @@ function paletteItems() {
       .forEach(([t, l]) => items.push({ icon: ICON.arrow, title: `${l} · ${S.detail.student.name}`, sub: 'Section', run: () => go(`#/s/${id}/${t}`) }));
   }
   if (S.me.role === 'faculty') items.push({ icon: ICON.download, title: 'Export cohort as CSV', sub: 'Action', run: exportCsv });
+  items.push({ icon: JI.spark, title: 'Take the tour', sub: 'Help', run: () => startTour(true) });
   items.push({ icon: ICON.people, title: 'Switch account', sub: 'Action', run: () => logout({ note: { tone: 'info', text: 'Choose the account to switch to.' } }) });
   items.push({ icon: SI.out, title: 'Sign out', sub: 'Action', run: () => logout({ note: { tone: 'ok', text: 'You have signed out.' } }) });
   return items;
@@ -255,6 +256,7 @@ function after() {
   moveInk();
   document.querySelectorAll('.slider input[type=range], input.lslide').forEach(fillSlider);
   if (run) reveal();
+  if (S.me && !tourOn && !localStorage.getItem(TOUR_KEY())) setTimeout(() => startTour(), REDUCED.matches ? 300 : 900);
   if (S.kitOpen) { S.kitOpen = null; setTimeout(() => document.querySelector('.lkit[open]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
 }
 
@@ -450,6 +452,7 @@ function openAccount(btn) {
   overlay.innerHTML = `<div class="acct-scrim" data-close="1"></div>
     <div class="acct-pop lite" role="menu" aria-label="Your account" style="left:${left}px;width:${w}px;${pos}">
       <div class="acct-me">${avatar(me.name, me.role, 'lg')}<span><b>${esc(me.name)}</b><small>${esc(SIGN[me.role].label)}</small><small>${esc(sub)}</small></span></div>
+      <button role="menuitem" data-acct="tour">${JI.spark}<span>Take the tour</span></button>
       <button role="menuitem" data-acct="switch">${SI.swap}<span>Switch account</span></button>
       <button role="menuitem" class="danger" data-acct="out">${SI.out}<span>Sign out</span></button>
     </div>`;
@@ -468,6 +471,7 @@ function openAccount(btn) {
     const a = e.target.closest('[data-acct]')?.dataset.acct;
     if (!a) return;
     overlay.innerHTML = ''; document.removeEventListener('keydown', key); btn.removeAttribute('aria-expanded');
+    if (a === 'tour') return startTour(true);
     if (a === 'switch') return logout({ note: { tone: 'info', text: 'Signed out of ' + me.name + '. Choose the account to switch to.' } });
     const ok = await confirmDialog({ label: 'Sign out', title: `Sign out, ${firstNameOf(me.name)}?`, body: 'Your work is saved. You can sign in again any time.', ok: 'Sign out', tone: 'primary' });
     if (ok) logout({ note: { tone: 'ok', text: `You have signed out. See you soon, ${firstNameOf(me.name)}.` } });
@@ -1298,6 +1302,7 @@ async function login(uid, btn) {
 }
 
 async function logout(opts = {}) {
+  tourOn?.close();
   const hide = showLoader('Signing out');
   await Promise.all([api('POST', '/api/logout').catch(() => {}), sleep(450)]);
   if (S.me) S.signRole = S.me.role;
@@ -1722,6 +1727,117 @@ function lAction(st, d) {
       <button class="lb primary" data-act="complete" data-key="${st.action}">${ICON.send}${st.action === 's_mid' ? 'Submit my check-in' : 'Mark my presentation done'}</button>
     </div>`;
 }
+// ----- Welcome tour: a short spotlight walk-through, once per person (replay from the account menu).
+const TOUR_KEY = () => 'tourSeen:' + S.me.id;
+const tourStops = () => {
+  const me = S.me, first = firstNameOf(me.name), role = me.role;
+  const NAV = ['.jtabs', '.jside nav', '.side nav'];
+  const FEED = ['.ltodo-ban', 'a[href$="/todo"]', '.ltodos'];
+  const ACCT = { sel: ['[data-act="acct"]'], title: 'Your account', body: 'Switch account or sign out here. You can also replay this tour from this menu any time.' };
+  if (role === 'student') {
+    const name = S.students[0]?.business_name;
+    return [
+      { title: `Welcome, ${first} 👋`, body: `This is your family business project${name ? ` for <b>${esc(name)}</b>` : ''}. It has <b>4 steps over 14 weeks</b>. Here is a 30-second look around.` },
+      { sel: ['.jstop.cur .jsh', '.jcolb.todo', 'section.next', '.jgreet', '.jchips'], title: 'Your next job is always here', body: 'Open it to see what to do, a worked example, ready-made templates, and what to submit.' },
+      { sel: FEED, title: 'Feedback to fix', body: 'When your mentor or family member asks for a change, it appears as a to-do. Tick it off when it is done, and they will see it.' },
+      { sel: NAV, title: 'Everything else', body: '<b>Messages</b> to talk to your mentor and family member. <b>Marks</b> appear once your mentor releases them.' },
+      ACCT,
+      { title: 'You are ready', body: 'Do one step at a time. Your work saves as you go, and nothing is final until you send it.', end: 'Start my next step' }
+    ];
+  }
+  if (role === 'faculty') return [
+    { title: `Welcome, ${first}`, body: `You mentor <b>${S.students.length} student${S.students.length === 1 ? '' : 's'}</b>. Each one works with a family member on a real problem in their business. Here is a quick look around.` },
+    { sel: ['.jtasks', '.jcolb.todo', '.kpis'], title: 'What needs you', body: 'Approvals, reviews and marking waiting on you, with anything overdue first.' },
+    { sel: ['.jstus', '.jtbl', 'table', '.jchips'], title: 'Your students', body: 'Everyone, and how far along they are. Click a name to open their project.' },
+    { title: 'Inside a project', body: 'Use the <b>Feedback</b> tab to give a student to-dos. Your approval and review notes are added there automatically, and you see when each one is done.' },
+    ACCT,
+    { title: 'That is it', body: 'Students cannot see marks until you release them.', end: 'Got it' }
+  ];
+  const stu = S.students.map(s => firstNameOf(s.name)).join(' and ');
+  return [
+    { title: `Welcome, ${first}`, body: `You are helping <b>${esc(stu || 'your student')}</b> with a project in your family business. Your part is short: about three check-ins over the term.` },
+    { sel: ['.jstop.cur', '.jcolb.todo', '.jtasks', 'aside.jcol', 'section.next', '.jpath', '.jchips'], title: 'Your jobs', body: 'Agree what information the student may use, watch the trial, and give your marks at the end. Each one is a short form.' },
+    { sel: FEED, title: 'Ask for changes', body: `Add a to-do for ${esc(stu || 'the student')} in <b>Feedback</b>. You will see when it is done.` },
+    ACCT,
+    { title: 'Thank you', body: 'Your view of the business makes this project real.', end: 'Got it' }
+  ];
+};
+
+let tourOn = null;
+function startTour(force = false) {
+  if (!S.me || tourOn) return;
+  if (!force && localStorage.getItem(TOUR_KEY())) return;
+  localStorage.setItem(TOUR_KEY(), '1');
+  const root = document.createElement('div');
+  root.className = 'tour lite';
+  root.innerHTML = '<div class="tour-block"></div><div class="tour-hole"></div><div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourT" tabindex="-1"></div>';
+  document.body.appendChild(root);
+  const hole = root.querySelector('.tour-hole'), card = root.querySelector('.tour-card');
+  const prevFocus = document.activeElement;
+  let i = 0, target = null;
+  const find = (st) => (st.sel || []).map(s => [...document.querySelectorAll(s)].find(e => e.getBoundingClientRect().width > 0)).find(Boolean) || null;
+  const stops = tourStops().filter(st => !st.sel || find(st));
+  const place = () => {
+    const vw = innerWidth, vh = innerHeight, cw = Math.min(360, vw - 24);
+    card.style.width = cw + 'px';
+    if (!target) {
+      root.classList.add('mid'); hole.style.cssText = '';
+      card.style.left = (vw - cw) / 2 + 'px'; card.style.top = Math.max(12, (vh - card.offsetHeight) / 2) + 'px';
+      return;
+    }
+    root.classList.remove('mid');
+    const r = target.getBoundingClientRect(), pad = 6;
+    const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad);
+    const h = Math.min(r.bottom + pad, vh - 4, top + Math.max(120, vh * .42)) - top, w = Math.min(r.right + pad, vw - 4) - left;
+    Object.assign(hole.style, { top: top + 'px', left: left + 'px', width: w + 'px', height: h + 'px' });
+    const ch = card.offsetHeight, gap = 14;
+    let y = top + h + gap, x = left + w / 2 - cw / 2;
+    if (y + ch > vh - 12) y = top - gap - ch;
+    if (y < 12) {
+      y = Math.max(12, Math.min(top, vh - ch - 12));
+      if (left + w + gap + cw < vw - 12) x = left + w + gap;
+      else if (left - gap - cw > 12) x = left - gap - cw;
+      else y = Math.max(12, vh - ch - 12);
+    }
+    card.style.top = y + 'px';
+    card.style.left = Math.max(12, Math.min(x, vw - cw - 12)) + 'px';
+  };
+  const show = (n, dir = 1) => {
+    i = n;
+    const st = stops[i];
+    target = st.sel ? find(st) : null;
+    const last = i === stops.length - 1;
+    card.innerHTML = `<div class="tour-top"><span class="tour-n">${i + 1} of ${stops.length}</span><button type="button" class="tour-x" data-t="skip" aria-label="Close the tour">${ICON.x}</button></div>
+      <h3 id="tourT">${esc(st.title)}</h3><p>${st.body}</p>
+      <div class="tour-dots">${stops.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="tour-btns">${i ? '<button type="button" class="lb sm" data-t="back">Back</button>' : '<button type="button" class="lb sm ghost" data-t="skip">Skip tour</button>'}
+        <button type="button" class="lb primary sm" data-t="${last ? 'end' : 'next'}">${esc(last ? st.end || 'Done' : i ? 'Next' : 'Show me')}</button></div>`;
+    if (target) { const r = target.getBoundingClientRect(); const inView = r.top >= 0 && r.bottom <= innerHeight - 20 && (r.top >= 80 || getComputedStyle(target.closest('header, aside, nav, .jside, .side') || target).position !== 'static'); if (!inView) scrollBy({ top: r.top - (r.height > innerHeight * .42 ? 110 : (innerHeight - r.height) / 2 - 60), behavior: REDUCED.matches ? 'auto' : 'smooth' }); }
+    place(); setTimeout(place, 380);
+    card.focus();
+  };
+  const close = (go) => {
+    tourOn = null; root.remove();
+    removeEventListener('resize', place); removeEventListener('scroll', place, true); document.removeEventListener('keydown', key, true);
+    if (go && S.me.role === 'student') document.querySelector('.jstop.cur .jsh, .jcolb.todo .jcard, section.next textarea, .jgreet ~ * a.lb, .jchip.hot')?.focus();
+    else prevFocus?.focus?.();
+  };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'ArrowRight' && i < stops.length - 1) show(i + 1, 1);
+    else if (e.key === 'ArrowLeft' && i > 0) show(i - 1, -1);
+    else if (e.key === 'Tab') { const f = [...card.querySelectorAll('button')]; const k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  };
+  card.onclick = (e) => {
+    const t = e.target.closest('[data-t]')?.dataset.t;
+    if (t === 'next') show(i + 1, 1); else if (t === 'back') show(i - 1, -1);
+    else if (t === 'skip') close(); else if (t === 'end') close(true);
+  };
+  addEventListener('resize', place); addEventListener('scroll', place, true); document.addEventListener('keydown', key, true);
+  tourOn = { close };
+  show(0); setTimeout(() => root.classList.add('in'), 20);
+}
+
 // ----- Feedback to-do list: mentor / family feedback the student ticks off.
 JI.todo = I('<path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/>');
 S.todoEdit = null;
