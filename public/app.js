@@ -235,7 +235,6 @@ function after() {
   document.body.classList.toggle('lite-on', useLite() || !S.me);
   document.body.classList.toggle('side-min', S.sideMin);
   document.querySelectorAll('.side nav a, .jside nav a').forEach(a => { if (!a.title) a.title = a.querySelector('span')?.textContent.trim() || ''; });
-  renderDesignSwitch();
   histSync();
   polishStudent();
   const run = animate;
@@ -1572,8 +1571,8 @@ const DESIGNS = {
   4: { name: 'Guide chat', hint: 'A guide that walks you through one thing at a time' },
   c: { name: 'Classic', hint: 'The original full interface' }
 };
-S.design = DESIGNS[localStorage.getItem('ui')] ? localStorage.getItem('ui') : '1';
-const useLite = () => !!S.me && S.design !== 'c';
+S.design = '2'; // Fixed to Portal (Design 2) across the whole website.
+const useLite = () => !!S.me;
 const JLOGO = '<img class="jlogo" src="/brand/jain-logo.png" alt="JAIN (Deemed-to-be University)" width="161" height="40">';
 const JLOGO_W = '<img class="jlogo" src="/brand/jain-logo-white.png" alt="JAIN (Deemed-to-be University)" width="162" height="40">';
 const JI = {
@@ -3031,32 +3030,8 @@ function showLoader(label) {
   return () => el.classList.remove('on');
 }
 
-// The floating switch, on every screen.
-function renderDesignSwitch() {
-  let el = document.getElementById('designSwitch');
-  if (!S.me) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'designSwitch'; document.body.appendChild(el); }
-  el.className = 'dswitch';
-  el.innerHTML = `<span class="dl">Design</span>${Object.entries(DESIGNS).map(([k, v]) => `<button type="button" data-design="${k}" class="${S.design === k ? 'on' : ''}" title="${k === 'c' ? 'Classic' : 'Design ' + k} · ${esc(v.name)}: ${esc(v.hint)}" aria-pressed="${S.design === k}">${k === 'c' ? 'C' : k}</button>`).join('')}<span class="dn">${esc(DESIGNS[S.design].name)}</span>`;
-}
+// Design switcher removed: the website is fixed to Option 2 (Portal).
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('#designSwitch [data-design]');
-  if (b) {
-    const k = b.dataset.design;
-    if (k === S.design) return;
-    S.design = k; localStorage.setItem('ui', k); S.jDrawer = null;
-    const label = `${k === 'c' ? 'Classic' : 'Design ' + k} · ${DESIGNS[k].name}`;
-    const hide = showLoader(label);
-    setTimeout(async () => {
-      animate = true;
-      const r = route();
-      if (r.page === 's' && r.tab !== 'overview') location.hash = `#/s/${r.id}/overview`;
-      else await render();
-      window.scrollTo(0, 0);
-      setTimeout(hide, 200);
-    }, 700);
-    return;
-  }
   const c = e.target.closest('[data-jcard]');
   if (c) { S.jDrawer = c.dataset.jcard; S.jDrawerNew = true; animate = false; render().then(() => { S.jDrawerNew = false; }); return; }
   if (e.target.closest('[data-jclose]')) { S.jDrawer = null; animate = false; render(); return; }
