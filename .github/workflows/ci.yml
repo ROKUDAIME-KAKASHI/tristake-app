@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/full-system]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Syntax check
+        run: |
+          node --check auth.js
+          node --check notify.js
+          node --check framework.js
+          node --check db.js
+          node --check server.js
+          node --check public/app.js
+          node --check public/features.js
+      - name: Run integration & RBAC tests
+        run: npm test

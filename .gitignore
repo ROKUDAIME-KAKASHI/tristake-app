@@ -3,5 +3,6 @@ data/
 data-*/
 .env
 .env.*
+!.env.example
 .vercel/
 *.log

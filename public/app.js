@@ -14,8 +14,8 @@ const overlay = document.getElementById('overlay');
 let animate = true; // play entry animations on navigation, not after every save
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ROLE = { student: 'Student', faculty: 'Faculty mentor', owner: 'Business owner' };
-const CODE = { student: 'STU', faculty: 'FAC', owner: 'OWN' };
+const ROLE = { student: 'Student', faculty: 'Faculty mentor', owner: 'Business owner', admin: 'Program admin' };
+const CODE = { student: 'STU', faculty: 'FAC', owner: 'OWN', admin: 'ADM' };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- icons
@@ -174,8 +174,14 @@ function route() {
 }
 const go = (hash) => { if (location.hash === hash) { animate = true; render(); } else location.hash = hash; };
 function homeHash() {
+  if (S.me.role === 'admin') return '#/admin/overview';
   if (S.me.role !== 'faculty' && S.students.length === 1) return `#/s/${S.students[0].id}/overview`;
   return '#/students';
+}
+
+async function loadNotifs() {
+  if (!S.me) { S.notifs = { items: [], unread: 0 }; return; }
+  try { S.notifs = await api('GET', '/api/notifications'); } catch { S.notifs = { items: [], unread: 0 }; }
 }
 
 async function boot() {
@@ -185,10 +191,23 @@ async function boot() {
     hideSplash();
     return;
   }
+  window.registerPwa?.(S.config.dev);
   if (S.config.dev) devReload();
+  // Consume one-time magic sign-in link if present in URL hash (#magic=...)
+  const magicMatch = location.hash.match(/^#magic=([a-f0-9]+)$/i);
+  if (magicMatch) {
+    try {
+      await api('POST', '/api/auth/magic-link/consume', { token: magicMatch[1] });
+      history.replaceState(null, '', location.pathname);
+      toast('Signed in with your one-time link');
+    } catch (e) {
+      history.replaceState(null, '', location.pathname);
+      S.signNote = { tone: 'bad', text: e.message };
+    }
+  }
   try {
     S.me = (await api('GET', '/api/me')).user;
-    await loadStudents();
+    await Promise.all([loadStudents(), loadNotifs()]);
   } catch { S.me = null; }
   await render();
   hideSplash();
@@ -210,10 +229,21 @@ async function render() {
   if (!S.me) { await renderLogin(); return after(); }
   const r = route();
   if (!r.page) return go(homeHash());
+  if (r.page === 'admin') {
+    if (S.me.role !== 'admin') return go(homeHash());
+    const tab = location.hash.replace(/^#\/?admin\/?/, '').split('/')[0] || 'overview';
+    try { await window.loadAdminTab?.(tab); } catch (e) { toast(e.message, 'err'); }
+    app.innerHTML = window.renderAdminPortal ? window.renderAdminPortal(tab, { me: S.me, config: S.config }) : '';
+    return after();
+  }
   if (r.page === 's' && r.id) {
     if (!S.detail || S.detail.student.id !== r.id) {
       try { S.detail = await api('GET', `/api/students/${r.id}`); }
       catch (e) { toast(e.message, 'err'); return go(homeHash()); }
+    }
+    if (r.tab === 'report' && window.renderProjectReport) {
+      app.innerHTML = `<div class="lite jn">${window.renderProjectReport(S.detail, S.config)}</div>`;
+      return after();
     }
     if (useLite()) renderLite(r); else renderShell(renderStudent(r.tab), r);
   } else if (r.page === 'guide' && useLite()) {
@@ -232,11 +262,37 @@ async function render() {
 
 // Post-render: count-ups, rings, gauges, tab ink, slider fills.
 function after() {
+  window.__meId = S.me?.id || null;
+  window.__sid = S.detail?.student?.id || null;
+  window.__refreshProject = async () => {
+    if (!S.detail?.student?.id) return;
+    S.detail = await api('GET', `/api/students/${S.detail.student.id}`);
+    await Promise.all([loadStudents(), loadNotifs()]);
+    animate = false;
+    await render();
+  };
+  window.__refreshPage = async () => {
+    await Promise.all([loadStudents(), loadNotifs()]);
+    animate = false;
+    await render();
+  };
+  window.__reloadConfigAndRender = async () => {
+    S.config = await api('GET', '/api/config');
+    if (S.detail?.student?.id) S.detail = await api('GET', `/api/students/${S.detail.student.id}`);
+    await Promise.all([loadStudents(), loadNotifs()]);
+    animate = false;
+    await render();
+  };
+  window.__clearMustChange = () => { if (S.me) S.me.must_change_password = false; };
   document.body.classList.toggle('lite-on', useLite() || !S.me);
   document.body.classList.toggle('side-min', S.sideMin);
   document.querySelectorAll('.side nav a, .jside nav a').forEach(a => { if (!a.title) a.title = a.querySelector('span')?.textContent.trim() || ''; });
   histSync();
   polishStudent();
+  window.applyDrafts?.();
+  if (S.me?.must_change_password && !document.getElementById('fsPwForm')) {
+    setTimeout(() => window.openPasswordModal?.(true), 200);
+  }
   const run = animate;
   animate = false;
   document.querySelectorAll('[data-count]').forEach(el => {
@@ -329,12 +385,14 @@ window.addEventListener('hashchange', () => {
 const SIGN = {
   student: { label: 'Student', icon: 'student', does: 'Run a project in your family business and upload proof of what changed.', find: 'Search by name or roll number' },
   faculty: { label: 'Faculty mentor', icon: 'faculty', does: 'Approve projects, check the evidence and award 70 of the 100 marks.', find: 'Search by name' },
-  owner: { label: 'Family member', icon: 'owner', does: 'Open up the business, watch the trial and award the other 30 marks.', find: 'Search by name or business' }
+  owner: { label: 'Family member', icon: 'owner', does: 'Open up the business, watch the trial and award the other 30 marks.', find: 'Search by name or business' },
+  admin: { label: 'Admin / HOD', icon: 'admin', does: 'Manage cohorts, users, pairings, CSV imports and institutional analytics.', find: 'Search admin accounts' }
 };
 const SI = {
   student: I('<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>'),
   faculty: I('<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4M7 9h6M7 12h4"/>'),
   owner: I('<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/>'),
+  admin: I('<path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6z"/>'),
   out: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
   swap: I('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
   in: I('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'),
@@ -343,15 +401,19 @@ const SI = {
 S.signRole = S.signRole || 'student';
 S.signQ = '';
 S.signPick = null;
-S.signNote = null; // { tone, text } shown once above the form
+S.signNote = null;
+S.authTab = S.authTab || 'password'; // 'password' | 'magic' | 'demo'
 
 async function renderLogin() {
-  if (!S.signUsers) {
+  const demoOn = !!S.config?.demoMode;
+  if (!demoOn && S.authTab === 'demo') S.authTab = 'password';
+  if (demoOn && S.authTab === 'demo' && !S.signUsers) {
     try { S.signUsers = (await api('GET', '/api/demo-users')).users; } catch { S.signUsers = []; }
   }
   const role = S.signRole;
   const note = S.signNote;
   S.signNote = null;
+  const tab = S.authTab;
   app.innerHTML = `
   <div class="lite signin">
     <section class="si-hero">
@@ -359,35 +421,58 @@ async function renderLogin() {
       <div class="si-copy">
         <span class="si-eyebrow">BBA · Family Business Project</span>
         <h1>Learn business inside a real family business.</h1>
-        <p>One project, three people. Each person signs in to see only their own part.</p>
+        <p>One project, three stakeholders. Each person signs in to see only their own part.</p>
       </div>
       <ol class="si-roles">
-        ${Object.entries(SIGN).map(([k, v]) => `<li>${SI[v.icon]}<span><b>${v.label}</b><small>${v.does}</small></span></li>`).join('')}
+        ${Object.entries(SIGN).filter(([k]) => k !== 'admin').map(([k, v]) => `<li>${SI[v.icon]}<span><b>${v.label}</b><small>${v.does}</small></span></li>`).join('')}
       </ol>
       <p class="si-foot">${S.config.totalWeeks}-week semester project · 100 marks</p>
     </section>
     <section class="si-main">
-      <form class="si-card" id="signForm" autocomplete="off">
+      <div class="si-card">
         <h2>Sign in</h2>
-        <p class="si-sub">Choose who you are, then find your name.</p>
+        <p class="si-sub">Use your institutional account, a one-time family link${demoOn ? ', or pick a demo account' : ''}.</p>
         ${note ? `<div class="si-note ${note.tone}" role="status">${note.tone === 'ok' ? ICON.check : ICON.info}<span>${esc(note.text)}</span></div>` : ''}
-        <fieldset class="si-step">
-          <legend><span>1</span>I am a</legend>
-          <div class="si-seg" role="radiogroup">
-            ${Object.entries(SIGN).map(([k, v]) => `<label class="${k === role ? 'on' : ''}"><input type="radio" name="signRole" value="${k}" ${k === role ? 'checked' : ''}>${SI[v.icon]}<span>${v.label}</span></label>`).join('')}
-          </div>
-        </fieldset>
-        <fieldset class="si-step">
-          <legend><span>2</span>Find your name</legend>
-          <label class="si-search">${ICON.search}<span class="sr">${esc(SIGN[role].find)}</span><input id="signQ" type="search" placeholder="${esc(SIGN[role].find)}" value="${esc(S.signQ)}"></label>
-          <div class="si-list" id="signList" role="listbox" aria-label="Accounts"></div>
-        </fieldset>
-        <button class="lb primary si-go" id="signGo" type="submit" disabled>${SI.user}<span>Choose your name above</span></button>
-        <p class="si-demo">${ICON.info}<span>Demo version: there are no passwords, and every person and business is made up. The real system would use your JAIN email login, and a one-time email link for family members.</span></p>
-      </form>
+        <div class="fs-tabs" role="tablist">
+          <button type="button" data-authtab="password" class="${tab === 'password' ? 'on' : ''}">Email & Password</button>
+          <button type="button" data-authtab="magic" class="${tab === 'magic' ? 'on' : ''}">One-time Link</button>
+          ${demoOn ? `<button type="button" data-authtab="demo" class="${tab === 'demo' ? 'on' : ''}">Demo Picker</button>` : ''}
+        </div>
+        ${tab === 'password' ? `
+          <form id="pwLoginForm" autocomplete="on">
+            <div class="fs-field"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" required placeholder="you@students.example.edu" autocomplete="username"></div>
+            <div class="fs-field"><label for="loginPass">Password</label><input id="loginPass" type="password" required placeholder="Enter your password" autocomplete="current-password"></div>
+            <button class="lb primary si-go" type="submit">${SI.in}<span>Sign in</span></button>
+            ${demoOn ? `<p class="si-demo">${ICON.info}<span>Demo password for all sample accounts is <b>demo1234</b> (e.g. <code>hod.bba@faculty.example.edu</code> or <code>ananya.reddy@students.example.edu</code>).</span></p>` : ''}
+          </form>
+        ` : tab === 'magic' ? `
+          <form id="magicReqForm" autocomplete="on">
+            <p class="lsub" style="margin-bottom:10px">Ideal for parents and family business owners: enter your email to receive a single-use sign-in link valid for 30 minutes.</p>
+            <div class="fs-field"><label for="magicEmail">Email address</label><input id="magicEmail" type="email" required placeholder="name@family.example.com"></div>
+            <button class="lb primary si-go" type="submit">${SI.in}<span>Send one-time link</span></button>
+            <div id="magicResult"></div>
+          </form>
+        ` : `
+          <form id="signForm" autocomplete="off">
+            <fieldset class="si-step">
+              <legend><span>1</span>I am a</legend>
+              <div class="si-seg" role="radiogroup">
+                ${Object.entries(SIGN).map(([k, v]) => `<label class="${k === role ? 'on' : ''}"><input type="radio" name="signRole" value="${k}" ${k === role ? 'checked' : ''}>${SI[v.icon]}<span>${v.label}</span></label>`).join('')}
+              </div>
+            </fieldset>
+            <fieldset class="si-step">
+              <legend><span>2</span>Find your name</legend>
+              <label class="si-search">${ICON.search}<span class="sr">${esc(SIGN[role].find)}</span><input id="signQ" type="search" placeholder="${esc(SIGN[role].find)}" value="${esc(S.signQ)}"></label>
+              <div class="si-list" id="signList" role="listbox" aria-label="Accounts"></div>
+            </fieldset>
+            <button class="lb primary si-go" id="signGo" type="submit" disabled>${SI.user}<span>Choose your name above</span></button>
+            <p class="si-demo">${ICON.info}<span>Demo mode is enabled on this server. Set <code>DEMO_MODE=false</code> in production.</span></p>
+          </form>
+        `}
+      </div>
     </section>
   </div>`;
-  drawSignList();
+  if (tab === 'demo') drawSignList();
 }
 
 function signMatches() {
@@ -418,6 +503,8 @@ app.addEventListener('change', (e) => {
   }
 });
 app.addEventListener('click', (e) => {
+  const at = e.target.closest('[data-authtab]');
+  if (at) { S.authTab = at.dataset.authtab; animate = false; renderLogin(); return; }
   const b = e.target.closest('[data-pick]');
   if (!b) return;
   S.signPick = Number(b.dataset.pick);
@@ -431,7 +518,36 @@ app.addEventListener('keydown', (e) => {
   if (m.length === 1) { S.signPick = m[0].id; drawSignList(); document.getElementById('signGo').click(); }
   else if (m.length) { S.signPick = m[0].id; drawSignList(); }
 });
-app.addEventListener('submit', (e) => {
+app.addEventListener('submit', async (e) => {
+  if (e.target.id === 'pwLoginForm') {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      await api('POST', '/api/auth/login', {
+        email: document.getElementById('loginEmail').value,
+        password: document.getElementById('loginPass').value
+      });
+      S.me = (await api('GET', '/api/me')).user;
+      S.detail = null; S.filter = 'all'; S.search = '';
+      await Promise.all([loadStudents(), loadNotifs()]);
+      toast(`Signed in as ${S.me.name} · ${ROLE[S.me.role]}`, 'info');
+      animate = true;
+      history.replaceState(null, '', location.pathname);
+      go(homeHash());
+    } catch (err) { btn.disabled = false; toast(err.message, 'err'); }
+    return;
+  }
+  if (e.target.id === 'magicReqForm') {
+    e.preventDefault();
+    const box = document.getElementById('magicResult');
+    try {
+      const res = await api('POST', '/api/auth/magic-link/request', { email: document.getElementById('magicEmail').value });
+      box.innerHTML = `<div class="si-note ok" style="margin-top:12px"><span>${esc(res.message)}</span></div>`
+        + (res.devLink ? `<div class="fs-linkbox"><a href="${esc(res.devLink)}">${esc(res.devLink)}</a></div>` : '');
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
   if (e.target.id !== 'signForm') return;
   e.preventDefault();
   if (S.signPick) login(S.signPick, document.getElementById('signGo'));
@@ -455,6 +571,9 @@ function openAccount(btn) {
   overlay.innerHTML = `<div class="acct-scrim" data-close="1"></div>
     <div class="acct-pop lite" role="menu" aria-label="Your account" style="left:${left}px;width:${w}px;${pos}">
       <div class="acct-me">${avatar(me.name, me.role, 'lg')}<span><b>${esc(me.name)}</b><small>${esc(SIGN[me.role].label)}</small><small>${esc(sub)}</small></span></div>
+      ${me.role === 'admin' ? `<button role="menuitem" data-acct="admin">${SI.admin}<span>Admin Console</span></button>` : ''}
+      <button role="menuitem" data-acct="pw">${ICON.lock}<span>Change password</span></button>
+      ${S.detail?.student?.id ? `<button role="menuitem" data-acct="exportjson">${ICON.download}<span>Download project JSON</span></button>` : ''}
       <button role="menuitem" data-acct="tour">${JI.spark}<span>Take the tour</span></button>
       <button role="menuitem" data-acct="switch">${SI.swap}<span>Switch account</span></button>
       <button role="menuitem" class="danger" data-acct="out">${SI.out}<span>Sign out</span></button>
@@ -474,6 +593,9 @@ function openAccount(btn) {
     const a = e.target.closest('[data-acct]')?.dataset.acct;
     if (!a) return;
     overlay.innerHTML = ''; document.removeEventListener('keydown', key); btn.removeAttribute('aria-expanded');
+    if (a === 'admin') return go('#/admin/overview');
+    if (a === 'pw') return window.openPasswordModal?.(false);
+    if (a === 'exportjson') return window.downloadProjectJson?.(S.detail.student.id);
     if (a === 'tour') return startTour(true);
     if (a === 'switch') return logout({ note: { tone: 'info', text: 'Signed out of ' + me.name + '. Choose the account to switch to.' } });
     const ok = await confirmDialog({ label: 'Sign out', title: `Sign out, ${firstNameOf(me.name)}?`, body: 'Your work is saved. You can sign in again any time.', ok: 'Sign out', tone: 'primary' });
@@ -1277,7 +1399,8 @@ async function mutate(method, url, body, okMsg, btn) {
   try {
     const [res] = await Promise.all([api(method, url, body), sleep(250)]); // brief, visible feedback
     S.detail = res;
-    await loadStudents();
+    window.clearDrafts?.(S.detail.student.id);
+    await Promise.all([loadStudents(), loadNotifs()]);
     animate = false;
     await render();
     if (okMsg) toast(okMsg);
@@ -1296,7 +1419,7 @@ async function login(uid, btn) {
     await Promise.all([api('POST', '/api/login', { userId: Number(uid) }), sleep(300)]);
     S.me = (await api('GET', '/api/me')).user;
     S.detail = null; S.filter = 'all'; S.search = '';
-    await loadStudents();
+    await Promise.all([loadStudents(), loadNotifs()]);
     toast(`Signed in as ${S.me.name} · ${ROLE[S.me.role]}`, 'info');
     animate = true;
     history.replaceState(null, '', location.pathname);
@@ -1832,7 +1955,7 @@ function reminderItems() {
   }
   return out;
 }
-const bellCount = () => reminderItems().filter(r => r.tone !== 'info').length;
+const bellCount = () => reminderItems().filter(r => r.tone !== 'info').length + (S.notifs?.unread || 0);
 const BELL = (cls = 'jbell') => {
   const n = bellCount();
   return `<button type="button" class="${cls}" data-act="bell" aria-haspopup="dialog" title="Reminders" aria-label="Reminders${n ? `, ${n} need attention` : ''}">${JI.bell}${n ? `<b>${n > 9 ? '9+' : n}</b>` : ''}</button>`;
@@ -1852,9 +1975,18 @@ function openBell(btn) {
       : it.remind ? (recent(it.nudgedAt) ? `<span class="rm-sent">${ICON.check}Reminded</span>` : `<button type="button" class="lb sm primary" data-rm="remind" data-id="${it.remind}">Remind</button>`) : '';
     return `<li class="rm ${it.tone}">${it.href && !it.seen ? `<a href="${it.href}" data-rm="go">${inner}</a>` : `<div>${inner}</div>`}${tail}</li>`;
   };
+  const notifs = S.notifs?.items || [];
+  const notifHtml = notifs.length ? `<div style="border-bottom:1px solid #e2e8f2">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#f8faff">
+      <b style="font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#475569">Notifications (${S.notifs.unread} unread)</b>
+      ${S.notifs.unread ? '<button type="button" class="lb sm" data-rm="readall">Mark all read</button>' : ''}
+    </div>
+    <ul class="fs-notif-list">${notifs.slice(0, 8).map(n => `<li class="${n.read_at ? '' : 'unread'}"><b>${esc(n.title)}</b><small>${esc(n.body || '')} · ${esc(ago(n.at))}</small></li>`).join('')}</ul>
+  </div>` : '';
   overlay.innerHTML = `<div class="acct-scrim" data-close="1"></div>
     <div class="bell-pop lite" role="dialog" aria-label="Reminders" style="left:${left}px;width:${w}px;${pos};max-height:${room}px">
-      <header><b>Reminders</b><small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></header>
+      <header><b>Inbox & Reminders</b><small>Week ${S.config.currentWeek} of ${S.config.totalWeeks}</small></header>
+      ${notifHtml}
       ${items.length ? `<ul>${items.map(row).join('')}</ul>` : `<div class="rm-empty">${ICON.check}<span><b>You are all caught up</b><small>Nothing needs you right now.</small></span></div>`}
       <footer><button type="button" class="lb sm" data-rm="ics">${JI.calp}Add deadlines to my calendar</button></footer>
     </div>`;
@@ -1868,6 +2000,7 @@ function openBell(btn) {
     if (!b) return;
     const a = b.dataset.rm;
     if (a === 'go') return close();
+    if (a === 'readall') { await api('POST', '/api/notifications/read', {}); await loadNotifs(); close(); animate = false; return render(); }
     if (a === 'ics') { downloadIcs(); return; }
     if (a === 'seen') { close(); return mutate('PUT', `/api/students/${S.detail.student.id}/nudges/${b.dataset.id}/seen`, null, 'Reminder cleared'); }
     if (a === 'remind') { close(); return remindDialog(Number(b.dataset.id)); }
@@ -2080,7 +2213,7 @@ const todoOpen = (d) => (d.todos || []).filter(t => !t.done_at);
 function lTodos(d) {
   const all = d.todos || [], open = todoOpen(d), done = all.filter(t => t.done_at);
   const stu = S.me.role === 'student', first = d.student.name.split(' ')[0];
-  const canDel = (t) => d.can.addTodo && (S.me.role === 'faculty' || t.name === S.me.name);
+  const canDel = (t) => d.can.addTodo && (S.me.role === 'faculty' || S.me.role === 'admin' || t.name === S.me.name);
   const item = (t) => {
     const editing = stu && S.todoEdit === t.id && !t.done_at;
     return `<li class="ltodo ${t.done_at ? 'done' : ''} ${editing ? 'edit' : ''}">
@@ -2402,18 +2535,18 @@ function jPortal(d, tab) {
           <span class="jpin sm">${state === 'done' ? ICON.check : st.n}</span>
           <span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week} · ${esc(st.what)}</small></span>
           <span class="lchip ${stateTone(state)}">${esc(stateLabel(st, state))}</span></button>
-        ${open ? `<div class="jsb">${stageBody(st, d)}</div>` : ''}</section>`;
-    }).join('')}`;
+        ${open ? `<div class="jsb">${stageBody(st, d)}${st.n === 1 ? (window.renderProposalHistory?.(d) || '') : ''}</div>` : ''}</section>`;
+    }).join('')}${window.renderDossierCard?.(d, S.config) || ''}`;
   } else if (t === 'files') {
-    main = `<h1 class="jh">My files</h1><p class="jsub2">Upload proof against each item. Each upload ticks it.</p>${STAGES.map(st => `<section class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</section>`).join('')}`;
+    main = `<h1 class="jh">My files</h1><p class="jsub2">Upload proof against each item. Each upload ticks it.</p>${STAGES.map(st => `<section class="lcard"><h3>Step ${st.n} · ${esc(st.title)}</h3>${lItems(st.items, d)}</section>`).join('')}${window.renderDossierCard?.(d, S.config) || ''}`;
   } else if (t === 'chat') main = `<h1 class="jh">Messages</h1><div class="lcard">${lChat(d)}</div>`;
-  else if (t === 'marks') main = `<h1 class="jh">Marks</h1>${lMarks(d)}`;
+  else if (t === 'marks') main = `<h1 class="jh">Marks</h1>${lMarks(d)}${window.renderAppealsCard?.(d) || ''}`;
   else if (t === 'todo') main = `<h1 class="jh">Feedback</h1>${lTodos(d)}`;
   else {
     const state = cur ? stageState(cur, d) : 'done';
     const ticked = d.checklist.items.filter(i => i.done).length, items = d.checklist.items.length;
     const recent = d.comments.slice(-3).reverse();
-    main = `${todoBanner(d)}<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
+    main = `${todoBanner(d)}${window.renderConsentBlock?.(d) || ''}<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
       <div class="jstats">
         <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 steps done</small><i class="jbar"><i style="--w:${done / 4 * 100}%"></i></i></div>
         <div class="jstat"><span>${ICON.check}</span><b data-count="${ticked}">${ticked}</b><small>of ${items} proof items ticked</small><i class="jbar"><i style="--w:${ticked / items * 100}%"></i></i></div>
@@ -2424,7 +2557,7 @@ function jPortal(d, tab) {
         <div class="jcol">
           ${cur ? `<section class="lcard jnext"><span class="jkick">Do this next · Step ${cur.n} of 4</span><h2>${esc(cur.title)}</h2><p class="lwhat">${esc(cur.what)}</p>
             <span class="lchip ${stateTone(state)}">${esc(dueText(cur, state))}</span>
-            <div class="jnext-a"><a class="lb primary" href="#/s/${id}/work">${ICON.arrow}Open this step</a><a class="lb" href="#/s/${id}/files">${ICON.upload}Upload proof</a><a class="lb" href="#/s/${id}/work" data-kit="1">${JI.spark}See an example</a></div></section>` : allDone(d)}
+            <div class="jnext-a"><a class="lb primary" href="#/s/${id}/work">${ICON.arrow}Open this step</a><a class="lb" href="#/s/${id}/files">${ICON.upload}Upload proof</a><a class="lb" href="#/s/${id}/report">${ICON.print}Report</a></div></section>` : allDone(d)}
           <section class="lcard"><h3>Semester timeline</h3><p class="lsub">Week ${w} of ${W}. The tall marks are the four steps.</p>${timeline(d)}</section>
         </div>
         <aside class="jcol">
@@ -2613,7 +2746,7 @@ const JOBS = {
     how: ['Score the two criteria on the Marks tab.', 'Rate the student’s skills from 1 to 5.', 'Confirm the result, e.g. “orders up from 35% to 41%”.'] }
 };
 const STUDENT_DOES = { s_pitch: 'send the project idea', s_mid: 'submit the mid-point evidence', s_defence: 'present to the panel' };
-const myJobKeys = () => Object.keys(JOBS).filter(k => milestone(k).role === S.me.role);
+const myJobKeys = () => Object.keys(JOBS).filter(k => milestone(k).role === (S.me.role === 'admin' ? 'faculty' : S.me.role));
 const shortName = () => S.me.role === 'student' ? S.me.name.split(' ')[0] : S.me.name.split(' ').slice(0, 2).join(' ');
 const sFirst = (s) => s.name.split(' ')[0];
 
@@ -2689,7 +2822,7 @@ function jobBody(key, d, how = true) {
 // Marks: rubric sliders, skill ratings, and (for faculty) lock and release.
 function sMarks(d) {
   const role = d.viewerRole, s = d.student, t = d.totals, can = d.can;
-  const mineR = role === 'faculty' ? 'faculty' : 'owner';
+  const mineR = role === 'owner' ? 'owner' : 'faculty';
   const crits = S.config.rubric.slice().sort((a, b) => (b.owner === mineR) - (a.owner === mineR)).map(def => {
     const r = d.rubric.find(x => x.id === def.id);
     const editable = (def.owner === 'faculty' && can.scoreFaculty) || (def.owner === 'owner' && can.scoreOwner);
@@ -2699,7 +2832,7 @@ function sMarks(d) {
       <p>${esc(def.desc)}</p>
       ${editable ? `<input class="lslide" type="range" id="c-${def.id}" min="0" max="${def.max}" step="1" value="${r.score ?? 0}" data-act="score" data-crit="${def.id}" aria-label="${esc(def.title)} score">` : ''}</li>`;
   }).join('');
-  const field = role === 'faculty' ? 'faculty' : 'parent';
+  const field = role === 'owner' ? 'parent' : 'faculty';
   const editR = role === 'faculty' ? can.editFacultyRatings : can.editOwnerRatings;
   const skills = d.competence.filter(c => role === 'faculty' || comp(c.id).parentRates).map(c => {
     const def = comp(c.id);
@@ -2756,7 +2889,7 @@ const stuCard = (s) => `<a class="jstu" href="#/s/${s.id}/overview">${avatar(s.n
   <span class="jstu-p">${esc(s.project_title || 'No project title yet')}</span>
   <span class="jstu-f">${sDots(s)}<small>${s.milestonesDone}/${s.milestonesTotal} touchpoints · ${s.checklistPct}% proof</small></span></a>`;
 const greet = () => `Good ${partOfDay()}, ${esc(shortName())}`;
-const roleWord = () => S.me.role === 'faculty' ? 'Faculty mentor' : 'Family member';
+const roleWord = () => S.me.role === 'admin' ? 'Program admin' : S.me.role === 'faculty' ? 'Faculty mentor' : 'Family member';
 
 function sTop() {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}<span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
@@ -2816,7 +2949,7 @@ function sSide(d, t) {
     : `<a href="#/students" class="on">${JI.home}<span>Dashboard</span></a>`;
   const others = S.students.slice(0, 12).map(s => `<a href="#/s/${s.id}/overview" class="jsub ${d && d.student.id === s.id ? 'on' : ''}">${avatar(s.name, 'student')}<span>${esc(s.name)}</span>${s.myActions.length ? '<i class="jdot"></i>' : ''}</a>`).join('');
   return `<aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><div class="jside-hist">${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}</div><p class="jside-t">Family Business Project</p>
-    <nav>${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
+    <nav>${S.me.role === 'admin' ? `<a href="#/admin/overview">${SI.admin}<span>Admin Console</span></a>` : ''}${d && S.students.length > 1 ? `<a href="#/students">${ICON.arrow}<span>All students</span></a>` : ''}${nav}</nav>
     ${S.students.length > 1 ? `<p class="jside-l">Students</p><nav class="jside-s">${others}</nav>` : ''}
     <div class="jside-me">${avatar(S.me.name, S.me.role)}<span><b>${esc(S.me.name)}</b><small>${roleWord()} · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div></aside>`;
 }
@@ -2841,7 +2974,7 @@ function sPortalHome() {
         const done = all.filter(s => st.ms.every(k => s.ms[k] === 'done')).length;
         return `<li><span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week}</small></span><span class="jk">${done}/${all.length}</span></li>`;
       }).join('')}</ul></section>
-      ${fac ? `<section class="lcard"><h3>Export</h3><p class="lsub">Download every student’s progress and marks as a spreadsheet.</p><button class="lb" data-act="export">${ICON.download}Download CSV</button></section>` : ''}
+      ${(fac || S.me.role === 'admin') ? `${window.renderFacultyWeekControl?.(S.config) || ''}<section class="lcard"><h3>Export</h3><p class="lsub">Download every student’s progress and marks as a spreadsheet.</p><button class="lb" data-act="export">${ICON.download}Download CSV</button></section>` : ''}
     </aside></div>`;
   return `<div class="lite jn portal">${sSide(null)}<main class="jmain jan">${main}</main></div>`;
 }
@@ -2849,10 +2982,10 @@ function sPortal(d, tab) {
   const s = d.student, id = s.id, cur = currentJob(d), keys = myJobKeys();
   const t = ['evidence', 'chat', 'marks', 'todo'].includes(tab) ? tab : 'overview';
   let main;
-  if (t !== 'overview') main = `<h1 class="jh">${{ evidence: 'Evidence', chat: 'Messages', marks: 'Marks', todo: 'Feedback' }[t]}</h1><p class="jsub2">${esc(s.name)} · ${esc(s.business_name)}</p>${sTabBody(t, d)}`;
+  if (t !== 'overview') main = `<h1 class="jh">${{ evidence: 'Evidence', chat: 'Messages', marks: 'Marks', todo: 'Feedback' }[t]}</h1><p class="jsub2">${esc(s.name)} · ${esc(s.business_name)}</p>${sTabBody(t, d)}${t === 'evidence' ? (window.renderStaffUploadCard?.(d) || '') + (window.renderDossierCard?.(d, S.config) || '') + (window.renderProposalHistory?.(d) || '') : ''}${t === 'marks' ? (window.renderAppealsCard?.(d) || '') : ''}`;
   else {
     const state = cur ? jobState(cur, d) : 'done', done = doneCount(d);
-    main = `<div class="jgreet">${studentHead(d)}</div>
+    main = `${window.renderConsentBlock?.(d) || ''}<div class="jgreet" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div>${studentHead(d)}</div><a class="lb" href="#/s/${id}/report">${ICON.print}Project Report</a></div>
       <div class="jstats">
         <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 student steps done</small><i class="jbar"><i style="--w:${done * 25}%"></i></i></div>
         <div class="jstat"><span>${ICON.check}</span><b data-count="${d.checklist.done}">${d.checklist.done}</b><small>of ${d.checklist.total} proof items</small><i class="jbar"><i style="--w:${d.checklist.pct}%"></i></i></div>
@@ -2864,6 +2997,7 @@ function sPortal(d, tab) {
           <span class="lchip ${stateTone(state)}">${esc(state === 'later' ? 'Not open yet' : jobDue(cur, state))}</span>${jobBody(cur, d, false)}</section>`
           : `<section class="lcard center jdone">${ICON.check.replace('<svg', '<svg width="40" height="40"')}<h2>All your jobs are done</h2><p>Nothing more is needed from you for ${esc(sFirst(s))}.</p></section>`}
         <section class="lcard"><h3>Semester timeline</h3><p class="lsub">Week ${S.config.currentWeek} of ${S.config.totalWeeks}. The tall marks are the student’s four steps.</p>${timeline(d)}</section>
+        ${window.renderExtensionsPanel?.(d, S.config) || ''}
       </div><aside class="jcol">
         <section class="lcard"><h3>Your jobs</h3><ul class="jkey">${keys.map(k => { const st = jobState(k, d); return `<li><span><b>${esc(JOBS[k].title)}</b><small>Week ${milestone(k).week}</small></span><span class="lchip ${stateTone(st)}">${st === 'later' ? 'Later' : st === 'done' ? 'Done' : st === 'overdue' ? 'Overdue' : 'Now'}</span></li>`; }).join('')}</ul></section>
         <section class="lcard"><h3>The team</h3><ul class="jteam">

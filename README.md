@@ -1,117 +1,77 @@
-# Tri-Stakeholder assignment: role-based prototype
+# Tri-Stakeholder Family Business Project Portal
 
-A working prototype of the Tri-Stakeholder Family Business Adaptive Assignment.
-Students, faculty and business owners sign in and each see their own view of the same project.
+A full-fledged web portal for the **Tri-Stakeholder Family Business Adaptive Assignment** (JAIN BBA).
+Students, faculty mentors, family business owners, and program admins (HOD) collaborate on the same 14-week live business project with strict server-side role enforcement.
+
 Data is stored in SQLite: a local file (`data/tristake.db`) on your computer, or a hosted
-[Turso](https://turso.tech) database when deployed on Vercel. Uploaded files are stored in the database too.
+[Turso](https://turso.tech) database when deployed on Vercel.
 
-## Run it on your computer
+## Quick start (local)
 
-Needs Node.js 22.13 or newer. Running locally needs nothing else installed (`npm install` is only
-needed to talk to a Turso database from your computer).
-
-In a terminal, inside this folder:
+Needs Node.js 22.13+ (Node 24 recommended).
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Development mode. Restarts the server when server files change, and reloads the browser when anything in `public/` changes. |
-| `npm start` | Normal mode, for a demo. |
-| `npm run reset` | Starts with the original sample data again (wipes demo changes). |
+| `npm run dev` | Development mode with auto-restart and live browser reload. |
+| `npm start` | Standard server on `http://localhost:3011`. |
+| `npm test` | Runs the integration & RBAC test suite against an isolated temp DB. |
+| `npm run reset` | Resets sample data back to the initial state. |
 
-Then open http://localhost:3011. Stop the server with Ctrl+C. Port 3011 must be free; to use
-another port: `$env:PORT=3001; npm run dev` (PowerShell).
+### Demo credentials (when `DEMO_MODE=true`)
+All sample accounts use password **`demo1234`**:
+- **Admin / HOD:** `hod.bba@faculty.example.edu`
+- **Faculty mentor:** `kavya.menon@faculty.example.edu`, `arjun.rao@faculty.example.edu`
+- **Student:** `ananya.reddy@students.example.edu` (and others)
+- **Family owner:** `ramesh.reddy@family.example.com` (and others)
 
-On Windows you can also double-click `start.bat`.
+Set `DEMO_MODE=false` and `DISABLE_AUTO_SEED=true` in production (see [`.env.example`](.env.example)).
 
-To undo every change made during a demo and return to the original sample data, double-click
-`reset-sample-data.bat` (or run `npm run reset`).
+## Key Capabilities
 
-To let other people on the same Wi-Fi open it, start with `HOST=0.0.0.0` set
-(PowerShell: `$env:HOST="0.0.0.0"; npm start`) and share `http://<your-computer's-IP>:3011`.
+### Authentication & Security
+- **Email + password login** (`scrypt` salted hashes, constant-time compare)
+- **One-time magic links** (30-min single-use SHA-256 hashed tokens) for family business owners
+- **Self-service password change** + forced reset flag on temporary passwords
+- **Server-side session expiry** + automatic pruning of expired sessions & tokens
+- **Role-based access control** across `student`, `faculty`, `owner`, and `admin`
+- **CSRF defense**, strict security headers (`CSP`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`), rate limiting, and **magic-byte file verification**
+- **`DEMO_MODE=false`** disables passwordless demo picker & `/api/demo-users` completely
+
+### Admin / HOD Console (`#/admin/*`)
+- **Institution overview & analytics:** Touchpoint funnel, grade band distribution, domain mix, overdue counts, and **faculty calibration** table (mentor % vs owner %)
+- **Cohorts & calendar:** Create/archive cohorts with real start/end dates (semester week calculated automatically)
+- **Users & invites:** Create accounts, issue temp passwords, disable/enable users, generate one-time login links
+- **Pairings & bulk CSV import:** Pair student + faculty + owner individually or import an entire roster from CSV
+- **Audit log:** View and export the latest 500 actions as CSV
+
+### Student, Faculty & Owner Portal (Option 2 Layout)
+- **Owner data consent / NDA:** Digital sign-off recording timestamp, owner name, and masking terms
+- **Proposal versioning:** Every proposal edit is logged with revision history
+- **Dossier & reflection:** 150-word reflection editor with live word counter, validated video pitch URL (YouTube/Loom/Vimeo embed), business context card link, and scale/tweak/kill handover decision
+- **Deadline extensions:** Faculty/admin can extend any touchpoint week with a logged reason
+- **Multi-role uploads:** Student evidence, **owner signed endorsement notes**, and **faculty annotated feedback files**
+- **Grade review & appeals:** Students can request a grade review after release; faculty/admin can respond & resolve
+- **Notifications inbox:** Persisted in-app notifications (with mark-all-read) + optional **Resend** email delivery when `RESEND_API_KEY` & `EMAIL_FROM` are set
+- **Draft autosave**, **print-ready Project Report** (`#/s/:id/report`), **GDPR-style JSON export**, **CSV cohort export**, and **PWA service worker** for flaky campus Wi-Fi
+- **Health check:** `GET /api/health`
 
 ## Deploy on Vercel
 
-Vercel does not keep files between requests, so the deployed app keeps all its data in a free
-Turso database.
-
-1. **Import the repository.** In Vercel: *Add New → Project*, pick this GitHub repository.
-   Leave the framework as *Other* and the build settings empty (`vercel.json` sets them). Don't deploy yet,
-   or let the first deploy fail: it has no database.
-2. **Add a database.** In the Vercel project: *Storage → Create Database → Turso* (Marketplace), and
-   connect it to the project. Pick a region close to your users (for India: Mumbai), and set the
-   project's *Functions* region to the same place (*Settings → Functions*). This adds two environment
-   variables: `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
-   - Without the Marketplace: create a database at turso.tech, then add those two variables yourself in
-     *Settings → Environment Variables* (the URL starts with `libsql://`; the token comes from
-     *Create token* in Turso).
-3. **Deploy** (or *Redeploy*). On the first request the app creates its tables and loads the sample data.
-
-To wipe a deployed database back to the sample data, from this folder on your computer (PowerShell):
-
-```powershell
-npm install
-$env:TURSO_DATABASE_URL="libsql://..."; $env:TURSO_AUTH_TOKEN="..."; npm run reset
-```
-
-Press Ctrl+C once it says it is running. Uploads are capped at 4 MB per file, because Vercel
-accepts request bodies up to 4.5 MB.
-
-## Who sees what
-
-| | Student | Faculty mentor | Business owner (parent/family) |
-|---|---|---|---|
-| Which students | Own project only | Only students assigned to them | Only their family member's project |
-| Proposal (Week 2) | Writes and submits it | Approves, or sends back with changes | Reads it |
-| Touchpoints | Pitch, mid-point check-in, defence | Scope approval, framework audit, final grading | Data & budget sign-off, pilot observation, value verification |
-| Competence ratings | Gives Week 1 baseline; sees faculty and owner ratings only after release | Gives Week 14 rating; sees all | Gives Week 14 rating (4 of 5 skills); faculty ratings hidden until release |
-| Activity feed | No entries about marks or ratings | Everything | Own marks and ratings only, never faculty's |
-| Rubric marks | Sees them only after release | Scores 3 criteria (70), sees all 5 | Scores 2 criteria (30); faculty marks hidden until release |
-| Final grade | Sees after release | Locks, unlocks, releases | Sees total after release |
-| Portfolio checklist | Ticks items, uploads files, adds links/notes | Reads, opens and downloads files | Reads, opens and downloads files |
-| Touchpoint files | Attaches files to pitch, mid-point and defence | Opens and downloads | Opens and downloads |
-| Discussion | Yes | Yes | Yes |
-
-The server enforces these rules: a person cannot read or change anything outside their role,
-even by calling the API directly.
-
-Faculty also get a flag when the owner's marks are much higher or lower than the faculty marks
-(more than 20 percentage points apart), so they can review before locking.
-
-## Prototype limits
-
-- Sign-in: choose Student, Faculty mentor or Family member, find your name, sign in. No passwords.
-  Every design has the same account menu (your name, top right or bottom of the sidebar) with
-  Switch account and Sign out (asks first). A real system would use university
-  sign-in for students and faculty, and an emailed link for business owners.
-- All people and businesses are fictional sample data.
-- The faculty view has a week selector so you can show how deadlines and overdue items change.
-  In a real system the week would follow the calendar.
-- Uploads: PDF, Word, Excel, PowerPoint, CSV, text and images, up to 4 MB each, stored in the database.
-  Uploading a file to a portfolio item ticks it. Only the student who uploaded a file can remove it.
-- No email reminders or admin/HOD reports yet. Faculty can export the cohort as CSV (opens in Excel).
-
-## Interface (Portal)
-
-The app uses the **Portal** layout (Option 2) for all roles—students, faculty mentors and family
-members (business owners)—in JAIN (Deemed-to-be University) colours:
-
-- **Student:** Sidebar, summary cards, "Do this next", and a 14-week timeline.
-- **Faculty and family member:** Dashboard with counts, a students table and a sidebar of students;
-  on a student, "Do this now" with all approval, review, rating, grading and release controls.
-
-The app opens with a JAIN-branded loading screen.
-The logos in `public/brand/` are JAIN's own, taken from jainuniversity.ac.in.
-
-## Handy features
-
-- **Ctrl+K** (or `/`) opens quick search: jump to any student, section or action.
-- The bell shows everything waiting on you; KPI tiles on the cohort page filter the register.
-- Column headers in the register sort; **Report** on a project prints or saves a PDF.
+1. Import the repository in Vercel (*Other* framework; `vercel.json` handles routing).
+2. Connect a **Turso** database (*Storage → Turso*), adding `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+3. Configure production environment variables from [`.env.example`](.env.example):
+   - `DEMO_MODE=false`
+   - `DISABLE_AUTO_SEED=true` (after initial admin setup)
+   - `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` (for real email notifications and magic links)
+4. Deploy. Versioned schema migrations run automatically on startup.
 
 ## Files
 
-- `server.js`: web server and API, with all role checks
-- `api/index.js` and `vercel.json`: how Vercel runs the API and serves `public/`
-- `db.js`: database tables, sample data, and the local SQLite / Turso connection
-- `framework.js`: tiers, domains, competencies, rubric, checklist and touchpoints
-- `public/`: the web pages (`index.html`, `app.css`, `app.js`)
+- `server.js`: HTTP server, security headers, API routes, RBAC, analytics, CSV import/export
+- `auth.js`: `scrypt` password hashing, magic-link hashing, rate limiter, magic-byte checks, URL/video validation
+- `notify.js`: Persisted notification inbox + optional Resend email sender
+- `db.js`: Versioned schema migrations (`schema_migrations`), sample seed, local SQLite & Turso adapters
+- `framework.js`: Tiers, domains, competencies, rubric, checklist, touchpoints, handover decisions
+- `public/`: Option 2 Portal frontend (`index.html`, `app.css`, `app.js`, `features.css`, `features.js`, `manifest.json`, `sw.js`)
+- `tests/api.test.js`: Integration & RBAC test suite
+- `.github/workflows/ci.yml`: Automated syntax checks and tests on Node 24
