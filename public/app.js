@@ -116,17 +116,24 @@ function confirmDialog({ title, body, ok = 'Confirm', tone = 'primary', label = 
 function paletteItems() {
   const items = [];
   const home = homeHash();
-  items.push({ icon: ICON.project, title: S.me.role === 'faculty' ? 'Cohort overview' : 'My project', sub: 'Page', run: () => go(home) });
-  items.push({ icon: ICON.book, title: 'Framework guide', sub: 'Page', run: () => go('#/guide') });
+  items.push({ icon: ICON.project, title: S.me.role === 'admin' ? 'Admin Console' : S.me.role === 'faculty' ? 'Cohort dashboard' : 'My project', sub: 'Page', run: () => go(home) });
+  if (S.me.role === 'admin') {
+    [['overview', 'Overview & Analytics'], ['cohorts', 'Cohorts & Calendar'], ['users', 'Users & Invites'], ['import', 'Pairings & CSV Import'], ['audit', 'Audit Log']]
+      .forEach(([k, l]) => items.push({ icon: SI.admin, title: l, sub: 'Admin Console', run: () => go(`#/admin/${k}`) }));
+    items.push({ icon: ICON.people, title: 'All Projects', sub: 'Page', run: () => go('#/students') });
+  }
   for (const s of S.students) {
-    items.push({ icon: `<span class="av ${'student'}" style="width:28px;height:28px;font-size:11px">${esc(initials(s.name))}</span>`, title: s.name, sub: `${s.roll_no} · ${s.business_name} · ${s.domain || ''}`, run: () => go(`#/s/${s.id}/overview`) });
+    items.push({ icon: `<span class="av student" style="width:28px;height:28px;font-size:11px">${esc(initials(s.name))}</span>`, title: s.name, sub: `${s.roll_no || ''} · ${s.business_name || ''} · ${s.domain || ''}`, run: () => go(`#/s/${s.id}/overview`) });
   }
   if (S.detail) {
     const id = S.detail.student.id;
-    [['overview', 'Overview'], ['competence', 'Competence'], ['grade', 'Marks & grade'], ['portfolio', 'Portfolio'], ['discussion', 'Discussion']]
-      .forEach(([t, l]) => items.push({ icon: ICON.arrow, title: `${l} · ${S.detail.student.name}`, sub: 'Section', run: () => go(`#/s/${id}/${t}`) }));
+    const tabs = S.me.role === 'student'
+      ? [['overview', 'Dashboard'], ['work', 'My steps'], ['files', 'My files'], ['todo', 'Feedback'], ['chat', 'Messages'], ['marks', 'Marks'], ['report', 'Project report']]
+      : [['overview', 'Overview'], ['todo', 'Feedback'], ['evidence', 'Evidence'], ['chat', 'Messages'], ['marks', 'Marks'], ['report', 'Project report']];
+    tabs.forEach(([t, l]) => items.push({ icon: ICON.arrow, title: `${l} · ${S.detail.student.name}`, sub: 'Section', run: () => go(`#/s/${id}/${t}`) }));
   }
-  if (S.me.role === 'faculty') items.push({ icon: ICON.download, title: 'Export cohort as CSV', sub: 'Action', run: exportCsv });
+  if (S.me.role === 'faculty' || S.me.role === 'admin') items.push({ icon: ICON.download, title: 'Export cohort as CSV', sub: 'Action', run: exportCsv });
+  items.push({ icon: ICON.lock, title: 'Change password', sub: 'Account', run: () => window.openPasswordModal?.(false) });
   items.push({ icon: JI.spark, title: 'Take the tour', sub: 'Help', run: () => startTour(true) });
   items.push({ icon: ICON.people, title: 'Switch account', sub: 'Action', run: () => logout({ note: { tone: 'info', text: 'Choose the account to switch to.' } }) });
   items.push({ icon: SI.out, title: 'Sign out', sub: 'Action', run: () => logout({ note: { tone: 'ok', text: 'You have signed out.' } }) });
@@ -231,9 +238,24 @@ async function render() {
   if (!r.page) return go(homeHash());
   if (r.page === 'admin') {
     if (S.me.role !== 'admin') return go(homeHash());
+    S.detail = null;
     const tab = location.hash.replace(/^#\/?admin\/?/, '').split('/')[0] || 'overview';
-    try { await window.loadAdminTab?.(tab); } catch (e) { toast(e.message, 'err'); }
-    app.innerHTML = window.renderAdminPortal ? window.renderAdminPortal(tab, { me: S.me, config: S.config }) : '';
+    if (window.FS) window.FS.adminError = null;
+    try { await window.loadAdminTab?.(tab); } catch (e) { if (window.FS) window.FS.adminError = e.message; toast(e.message, 'err'); }
+    const ui = {
+      logoW: JLOGO_W,
+      sideCol: SIDECOL(),
+      navBtns: NAVBTNS('jhist jhist-s'),
+      bell: BELL('jx jbell-s'),
+      userIcon: SI.user,
+      initials,
+      icons: {
+        overview: JI.home, cohorts: JI.cal, users: ICON.people, import: ICON.upload,
+        audit: ICON.file, projects: ICON.project, shield: SI.admin,
+        warn: ICON.warn, check: ICON.check, arrow: ICON.arrow, bell: ICON.bell
+      }
+    };
+    app.innerHTML = window.renderAdminPortal ? window.renderAdminPortal(tab, { me: S.me, config: S.config, ui }) : '<p class="boot">Admin module failed to load. Please refresh.</p>';
     return after();
   }
   if (r.page === 's' && r.id) {
@@ -1495,8 +1517,7 @@ app.addEventListener('click', async (e) => {
   if (act === 'tpl-use' || act === 'tpl-get' || act === 'tpl-copy') return useTemplate(act, el.dataset.tpl);
   if (act === 'acct') { e.stopPropagation(); return openAccount(el); }
   if (act === 'palette') { e.preventDefault(); return openPalette(); }
-  if (act === 'bell') { e.stopPropagation(); S.bellOpen = !S.bellOpen; animate = false; return render(); }
-  if (act === 'toggle-nav') { S.navOpen = !S.navOpen; document.querySelector('.shell').classList.toggle('nav-open', S.navOpen); return; }
+  if (act === 'toggle-nav') { S.navOpen = !S.navOpen; document.querySelector('.shell')?.classList.toggle('nav-open', S.navOpen); return; }
   if (act === 'filter') { S.filter = el.dataset.f; animate = false; return render(); }
   if (act === 'clear-filter') { S.filter = 'all'; S.search = ''; animate = false; return render(); }
   if (act === 'sort') { const k = el.dataset.k; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; animate = false; return render(); }
@@ -2833,18 +2854,19 @@ function sMarks(d) {
       ${editable ? `<input class="lslide" type="range" id="c-${def.id}" min="0" max="${def.max}" step="1" value="${r.score ?? 0}" data-act="score" data-crit="${def.id}" aria-label="${esc(def.title)} score">` : ''}</li>`;
   }).join('');
   const field = role === 'owner' ? 'parent' : 'faculty';
-  const editR = role === 'faculty' ? can.editFacultyRatings : can.editOwnerRatings;
-  const skills = d.competence.filter(c => role === 'faculty' || comp(c.id).parentRates).map(c => {
+  const isFacLike = role === 'faculty' || role === 'admin';
+  const editR = isFacLike ? can.editFacultyRatings : can.editOwnerRatings;
+  const skills = d.competence.filter(c => isFacLike || comp(c.id).parentRates).map(c => {
     const def = comp(c.id);
     return `<div><span><b>${esc(def.label)}</b><small>${c.baseline === null ? 'Student has not rated' : `Student rated ${c.baseline.toFixed(0)}/5 in week 1`}</small></span>${lRate(c, editR, field)}</div>`;
   }).join('');
-  const sum = role === 'faculty'
+  const sum = isFacLike
     ? `<div class="lcard lsum"><span class="lbig">${t.total ?? 0}<small>/100</small></span>${t.band ? `<span class="lchip good">${esc(t.band.label)}</span>` : `<span class="lchip">${t.complete ? 'Complete' : 'Not all scored yet'}</span>`}
         <ul class="lsplit"><li><b>${t.faculty ?? 0}</b><small>Mentor · of 70</small></li><li><b>${t.owner ?? 0}</b><small>Family member · of 30</small></li></ul>
         ${d.flag ? `<div class="lwait warn">${ICON.warn}<div><b>Scores differ</b><span>${esc(d.flag)}</span></div></div>` : ''}</div>`
     : `<div class="lcard lsum"><span class="lbig">${t.owner ?? 0}<small>/30</small></span><p class="lsub">Your marks. The mentor gives the other 70. ${s.grade_state === 'released' ? 'The final grade is out.' : 'You will see the final total once the mentor releases it.'}</p></div>`;
   let flow = '';
-  if (role === 'faculty') {
+  if (isFacLike) {
     const st = s.grade_state;
     flow = `<div class="lcard"><h3>Final grade</h3><ol class="lsteps3"><li class="on">Scoring</li><li class="${st !== 'open' ? 'on' : ''}">Locked</li><li class="${st === 'released' ? 'on' : ''}">Released</li></ol>
       ${st === 'open' ? `<p class="lsub">${t.complete ? 'All five scores are in. Locking freezes marks and ratings.' : 'You can lock once all five criteria, including the family member’s two, are scored.'}</p><button class="lb primary" data-act="grade" data-ga="lock" ${can.lock ? '' : 'aria-disabled="true"'}>${ICON.lock}Lock the grade</button>` : ''}
@@ -2853,7 +2875,7 @@ function sMarks(d) {
   }
   const open = s.grade_state === 'open';
   return `<div class="lmarksg"><div class="jcol">
-      <div class="lcard"><h3>Marks</h3><p class="lsub">${open ? `Drag to score your ${role === 'faculty' ? 'three criteria (70 marks)' : 'two criteria (30 marks)'}. Each score saves when you let go.` : 'Marks are locked.'}</p><ul class="lcrits">${crits}</ul></div>
+      <div class="lcard"><h3>Marks</h3><p class="lsub">${open ? `Drag to score your ${isFacLike ? 'three criteria (70 marks)' : 'two criteria (30 marks)'}. Each score saves when you let go.` : 'Marks are locked.'}</p><ul class="lcrits">${crits}</ul></div>
       <div class="lcard"><h3>Skills now</h3><p class="lsub">${editR ? 'Rate each skill from 1 to 5 as it is now, at the end of the project.' : 'Your ratings.'}</p><div class="lskills">${skills}</div></div>
     </div><div class="jcol">${sum}${flow}</div></div>`;
 }

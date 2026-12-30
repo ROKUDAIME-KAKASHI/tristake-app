@@ -399,26 +399,28 @@
 
   window.renderAdminPortal = (tab, ctx) => {
     const t = ['overview', 'cohorts', 'users', 'import', 'audit'].includes(tab) ? tab : 'overview';
-    const me = ctx.me, config = ctx.config;
+    const me = ctx.me, config = ctx.config, ui = ctx.ui || {};
+    const ic = ui.icons || {};
     const nav = [
-      ['overview', 'Overview & Analytics'],
-      ['cohorts', 'Cohorts & Calendar'],
-      ['users', 'Users & Invites'],
-      ['import', 'Pairings & CSV Import'],
-      ['audit', 'Audit Log']
+      ['overview', 'Overview & Analytics', ic.overview || ''],
+      ['cohorts', 'Cohorts & Calendar', ic.cohorts || ''],
+      ['users', 'Users & Invites', ic.users || ''],
+      ['import', 'Pairings & CSV Import', ic.import || ''],
+      ['audit', 'Audit Log', ic.audit || '']
     ];
+    const errBan = FS.adminError ? `<div class="fs-banner bad"><div><b>Could not load admin data</b><p>${esc(FS.adminError)}</p></div><button type="button" class="lb sm" data-fs-retry="1">Retry</button></div>` : '';
     let main = '';
     if (t === 'overview') {
       const d = FS.adminData || {};
       const an = d.analytics || { totalStudents: 0, gradeStates: {}, bands: {}, domains: {}, tiers: {}, touchpoints: [], facultyCalibration: [] };
       const uc = d.usersCount || {};
-      main = `<div class="jgreet"><span class="jkick">Program Administration · HOD</span><h1>Institution Overview</h1>
+      main = `${errBan}<div class="jgreet"><span class="jkick">Program Administration · HOD</span><h1>Institution Overview</h1>
         <p>Week ${esc(d.currentWeek || config.currentWeek)} of ${config.totalWeeks}${d.weekOverride ? ' (manual override)' : ' (calendar)'} · ${uc.total || 0} accounts</p></div>
         <div class="jstats">
-          <div class="jstat"><b>${an.totalStudents}</b><small>active projects</small></div>
-          <div class="jstat ${an.overdueStudents ? 'bad' : ''}"><b>${an.overdueStudents || 0}</b><small>students overdue</small></div>
-          <div class="jstat ${an.flaggedProjects ? 'hot' : ''}"><b>${an.flaggedProjects || 0}</b><small>marks differ (&gt;20%)</small></div>
-          <div class="jstat"><b>${an.consentAccepted || 0}/${an.totalStudents}</b><small>owner NDA signed</small></div>
+          <div class="jstat"><span>${ic.projects || ''}</span><b>${an.totalStudents}</b><small>active projects</small></div>
+          <div class="jstat ${an.overdueStudents ? 'bad' : ''}"><span>${ic.warn || ''}</span><b>${an.overdueStudents || 0}</b><small>students overdue</small></div>
+          <div class="jstat ${an.flaggedProjects ? 'hot' : ''}"><span>${ic.bell || ''}</span><b>${an.flaggedProjects || 0}</b><small>marks differ (&gt;20%)</small></div>
+          <div class="jstat"><span>${ic.check || ''}</span><b>${an.consentAccepted || 0}/${an.totalStudents}</b><small>owner NDA signed</small></div>
         </div>
         <div class="jgrid"><div class="jcol">
           <section class="lcard"><h3>Touchpoint completion funnel</h3>${barChart((an.touchpoints || []).map(x => [`W${x.week} ${x.title}`, x.done]), an.totalStudents || 1)}</section>
@@ -439,7 +441,7 @@
         </aside></div>`;
     } else if (t === 'cohorts') {
       const rows = FS.adminCohorts || [];
-      main = `<h1 class="jh">Cohorts & Calendar</h1><p class="jsub2">Semester weeks calculate automatically from each cohort's start date.</p>
+      main = `${errBan}<h1 class="jh">Cohorts & Calendar</h1><p class="jsub2">Semester weeks calculate automatically from each cohort's start date.</p>
         <section class="lcard" style="margin-bottom:16px"><h3>Create cohort</h3>
           <form id="fsCohortForm"><div class="fs-grid">
             <div class="fs-field"><label for="fsCohName">Cohort name</label><input id="fsCohName" required placeholder="BBA 2024–27 · Sec C"></div>
@@ -454,9 +456,9 @@
         </tbody></table></div></section>`;
     } else if (t === 'users') {
       const users = FS.adminUsers || [];
-      main = `<h1 class="jh">Users & Magic Links</h1><p class="jsub2">Create accounts, reset passwords, deactivate access, or generate one-time sign-in links for business owners.</p>
-        ${FS.generatedCreds ? `<div class="fs-banner ok"><div><b>${esc(FS.generatedCreds.label)}</b><p>Temporary password: <code class="mono">${esc(FS.generatedCreds.password)}</code></p></div><button class="lb sm" data-fs-clear-creds="1">Dismiss</button></div>` : ''}
-        ${FS.generatedLink ? `<div class="fs-banner"><div><b>One-time login link for ${esc(FS.generatedLink.name)}</b><p>${FS.generatedLink.emailSent ? 'Sent via email.' : 'Share securely (valid 30 min):'}</p><div class="fs-linkbox">${esc(FS.generatedLink.link)}</div></div><button class="lb sm" data-fs-copy-link="1">Copy link</button></div>` : ''}
+      main = `${errBan}<h1 class="jh">Users & Magic Links</h1><p class="jsub2">Create accounts, reset passwords, deactivate access, or generate one-time sign-in links for business owners.</p>
+        ${FS.generatedCreds ? `<div class="fs-banner ok"><div><b>${esc(FS.generatedCreds.label)}</b><p>Temporary password: <code class="mono">${esc(FS.generatedCreds.password)}</code></p></div><button type="button" class="lb sm" data-fs-clear-creds="1">Dismiss</button></div>` : ''}
+        ${FS.generatedLink ? `<div class="fs-banner"><div><b>One-time login link for ${esc(FS.generatedLink.name)}</b><p>${FS.generatedLink.emailSent ? 'Sent via email.' : 'Share securely (valid 30 min):'}</p><div class="fs-linkbox">${esc(FS.generatedLink.link)}</div></div><button type="button" class="lb sm" data-fs-copy-link="1">Copy link</button></div>` : ''}
         <section class="lcard" style="margin-bottom:16px"><h3>Add user</h3>
           <form id="fsUserForm"><div class="fs-grid">
             <div class="fs-field"><label for="fsUName">Full name</label><input id="fsUName" required></div>
@@ -481,7 +483,7 @@
       const facU = users.filter(u => u.role === 'faculty');
       const ownU = users.filter(u => u.role === 'owner');
       const ir = FS.importResult;
-      main = `<h1 class="jh">Pairings & Bulk CSV Import</h1><p class="jsub2">Assign students to a faculty mentor and family business owner individually or in bulk.</p>
+      main = `${errBan}<h1 class="jh">Pairings & Bulk CSV Import</h1><p class="jsub2">Assign students to a faculty mentor and family business owner individually or in bulk.</p>
         <section class="lcard" style="margin-bottom:16px"><h3>Create single pairing</h3>
           <form id="fsPairForm"><div class="fs-grid-3">
             <div class="fs-field"><label for="fsPStu">Student</label><select id="fsPStu" required>${stuU.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
@@ -507,7 +509,7 @@
           </div>` : ''}</section>`;
     } else if (t === 'audit') {
       const rows = FS.adminAudit || [];
-      main = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      main = `${errBan}<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div><h1 class="jh">Audit Log</h1><p class="jsub2">Latest 500 system actions across all cohorts.</p></div>
         <a class="lb primary" href="/api/admin/audit?format=csv" download="audit-log.csv">Export CSV</a></div>
         <section class="lcard"><div class="fs-table-wrap"><table class="fs-table"><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Student</th><th>Audience</th><th>Action</th></tr></thead><tbody>
@@ -516,17 +518,19 @@
         </tbody></table></div></section>`;
     }
 
+    const initText = ui.initials ? ui.initials(me.name) : String(me.name || 'A').replace(/^(Dr\.|Prof\.)\s*/, '').split(/\s+/).map(w => w[0] || '').slice(0, 2).join('').toUpperCase();
     return `<div class="lite jn portal">
       <aside class="jside">
-        <div class="jside-top"><img class="jlogo" src="/brand/jain-logo-white.png" alt="JAIN" width="162" height="40"></div>
+        <div class="jside-top">${ui.logoW || '<img class="jlogo" src="/brand/jain-logo-white.png" alt="JAIN" width="162" height="40">'}${ui.sideCol || ''}</div>
+        <div class="jside-hist">${ui.navBtns || ''}${ui.bell || ''}</div>
         <p class="jside-t">Program Admin</p>
         <nav>
-          ${nav.map(([k, l]) => `<a href="#/admin/${k}" class="${t === k ? 'on' : ''}"><span>${esc(l)}</span></a>`).join('')}
-          <a href="#/students"><span>All Projects</span></a>
+          ${nav.map(([k, l, icon]) => `<a href="#/admin/${k}" class="${t === k ? 'on' : ''}" title="${esc(l)}">${icon}<span>${esc(l)}</span></a>`).join('')}
+          <a href="#/students" title="All Projects">${ic.arrow || ''}<span>All Projects</span></a>
         </nav>
-        <div class="jside-me"><span class="av faculty" aria-hidden="true">${esc((me.name || 'A').replace(/^(Dr\.|Prof\.)\s*/, '').slice(0, 2).toUpperCase())}</span>
+        <div class="jside-me"><span class="av faculty" aria-hidden="true">${esc(initText)}</span>
           <span><b>${esc(me.name)}</b><small>Program admin</small></span>
-          <button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">⋮</button></div>
+          <button type="button" class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${ui.userIcon || '⋮'}</button></div>
       </aside>
       <main class="jmain jan">${main}</main></div>`;
   };
@@ -535,94 +539,115 @@
   document.addEventListener('submit', async (e) => {
     const id = e.target.id;
     const sid = window.__sid;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const run = async (fn) => {
+      if (submitBtn) { if (submitBtn.disabled) return; submitBtn.disabled = true; submitBtn.classList.add('busy'); }
+      try { await fn(); } finally { if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('busy'); } }
+    };
     if (id === 'fsConsentForm') {
       e.preventDefault();
-      const note = document.getElementById('fsConsentNote')?.value || '';
-      const accepted = document.getElementById('fsConsentAgree')?.checked;
-      try {
-        await req('POST', `/api/students/${sid}/consent`, { accepted, note });
-        showToast('Data consent signed and recorded');
-        window.__refreshProject?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        const note = document.getElementById('fsConsentNote')?.value || '';
+        const accepted = document.getElementById('fsConsentAgree')?.checked;
+        try {
+          await req('POST', `/api/students/${sid}/consent`, { accepted, note });
+          showToast('Data consent signed and recorded');
+          window.__refreshProject?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsDossierForm') {
       e.preventDefault();
-      try {
-        await req('PUT', `/api/students/${sid}/dossier`, {
-          reflection: document.getElementById('fsReflection').value,
-          video_url: document.getElementById('fsVideoUrl').value,
-          context_url: document.getElementById('fsContextUrl').value,
-          handover_decision: document.getElementById('fsDecision').value
-        });
-        window.clearDrafts(sid);
-        showToast('Dossier details saved');
-        window.__refreshProject?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          await req('PUT', `/api/students/${sid}/dossier`, {
+            reflection: document.getElementById('fsReflection').value,
+            video_url: document.getElementById('fsVideoUrl').value,
+            context_url: document.getElementById('fsContextUrl').value,
+            handover_decision: document.getElementById('fsDecision').value
+          });
+          window.clearDrafts(sid);
+          showToast('Dossier details saved');
+          window.__refreshProject?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsExtForm') {
       e.preventDefault();
-      try {
-        await req('POST', `/api/students/${sid}/extensions`, {
-          key: document.getElementById('fsExtKey').value,
-          week: Number(document.getElementById('fsExtWeek').value),
-          reason: document.getElementById('fsExtReason').value
-        });
-        showToast('Deadline extension saved');
-        window.__refreshProject?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          await req('POST', `/api/students/${sid}/extensions`, {
+            key: document.getElementById('fsExtKey').value,
+            week: Number(document.getElementById('fsExtWeek').value),
+            reason: document.getElementById('fsExtReason').value
+          });
+          showToast('Deadline extension saved');
+          window.__refreshProject?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsAppealForm') {
       e.preventDefault();
-      try {
-        await req('POST', `/api/students/${sid}/appeals`, {
-          reason: document.getElementById('fsAppealReason').value
-        });
-        showToast('Grade review request submitted');
-        window.__refreshProject?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          await req('POST', `/api/students/${sid}/appeals`, {
+            reason: document.getElementById('fsAppealReason').value
+          });
+          showToast('Grade review request submitted');
+          window.__refreshProject?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsCohortForm') {
       e.preventDefault();
-      try {
-        await req('POST', '/api/admin/cohorts', {
-          name: document.getElementById('fsCohName').value,
-          academic_year: document.getElementById('fsCohYear').value,
-          start_date: document.getElementById('fsCohStart').value,
-          end_date: document.getElementById('fsCohEnd').value
-        });
-        showToast('Cohort created');
-        window.__refreshPage?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          await req('POST', '/api/admin/cohorts', {
+            name: document.getElementById('fsCohName').value,
+            academic_year: document.getElementById('fsCohYear').value,
+            start_date: document.getElementById('fsCohStart').value,
+            end_date: document.getElementById('fsCohEnd').value
+          });
+          showToast('Cohort created');
+          window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsUserForm') {
       e.preventDefault();
-      try {
-        const res = await req('POST', '/api/admin/users', {
-          name: document.getElementById('fsUName').value,
-          email: document.getElementById('fsUEmail').value,
-          role: document.getElementById('fsURole').value,
-          title: document.getElementById('fsUTitle').value
-        });
-        FS.generatedCreds = { label: `Created ${res.user.email}`, password: res.tempPassword };
-        showToast('Account created');
-        window.__refreshPage?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          const res = await req('POST', '/api/admin/users', {
+            name: document.getElementById('fsUName').value,
+            email: document.getElementById('fsUEmail').value,
+            role: document.getElementById('fsURole').value,
+            title: document.getElementById('fsUTitle').value
+          });
+          FS.generatedCreds = { label: `Created ${res.user.email}`, password: res.tempPassword };
+          showToast('Account created');
+          window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsPairForm') {
       e.preventDefault();
-      try {
-        await req('POST', '/api/admin/students', {
-          user_id: Number(document.getElementById('fsPStu').value),
-          faculty_id: Number(document.getElementById('fsPFac').value),
-          owner_id: Number(document.getElementById('fsPOwn').value),
-          cohort_id: Number(document.getElementById('fsPCoh').value),
-          roll_no: document.getElementById('fsPRoll').value,
-          business_name: document.getElementById('fsPBiz').value
-        });
-        showToast('Student project pairing created');
-        window.__refreshPage?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          await req('POST', '/api/admin/students', {
+            user_id: Number(document.getElementById('fsPStu').value),
+            faculty_id: Number(document.getElementById('fsPFac').value),
+            owner_id: Number(document.getElementById('fsPOwn').value),
+            cohort_id: Number(document.getElementById('fsPCoh').value),
+            roll_no: document.getElementById('fsPRoll').value,
+            business_name: document.getElementById('fsPBiz').value
+          });
+          showToast('Student project pairing created');
+          window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     } else if (id === 'fsCsvForm') {
       e.preventDefault();
-      try {
-        FS.importResult = await req('POST', '/api/admin/import-csv', { csv: document.getElementById('fsCsvText').value });
-        showToast(`Imported ${FS.importResult.created.length} project(s)`);
-        window.__refreshPage?.();
-      } catch (err) { showToast(err.message, 'err'); }
+      await run(async () => {
+        try {
+          FS.importResult = await req('POST', '/api/admin/import-csv', { csv: document.getElementById('fsCsvText').value });
+          showToast(`Imported ${FS.importResult.created.length} project(s)`);
+          window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
     }
   });
 
@@ -652,6 +677,7 @@
     if (!el) return;
     if (el.dataset.fsExport) { window.downloadProjectJson(Number(el.dataset.fsExport)); }
     else if (el.dataset.fsPrint) { window.print(); }
+    else if (el.dataset.fsRetry) { window.__refreshPage?.(); }
     else if (el.dataset.fsSetweek) {
       const v = document.getElementById('fsWeekSel')?.value;
       try {
