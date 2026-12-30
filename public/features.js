@@ -119,8 +119,13 @@
     if (ta && out) out.textContent = `${words(ta.value)} words (target ~150)`;
   }
 
-  // ---- Consent / NDA banner ----
+  // ---- Consent / NDA banner (skipped for standard / non-family track) ----
   window.renderConsentBlock = (d) => {
+    if (d.student.track === 'standard' || !d.student.owner) {
+      return `<div class="fs-banner"><div><b>Standard / alternate track (opt-out)</b>
+        <p>This project does not require private family-business data or owner NDA sign-off. Faculty awards all 100 marks.</p></div>
+        <span class="fs-pill navy">Standard track</span></div>`;
+    }
     const c = d.student.consent || {};
     if (c.accepted) {
       return `<div class="fs-banner ok"><div><b>Data-sharing & confidentiality consent signed</b>
@@ -271,6 +276,93 @@
       </form>` : ''}</section>`;
   };
 
+  // ---- Duplicate problem warning banner ----
+  window.renderDuplicateBanner = (d) => {
+    const peers = d.duplicatePeers || [];
+    if (!peers.length) return '';
+    return `<div class="fs-banner warn"><div><b>Similar problem statement detected</b>
+      <p>Another student (${peers.map(p => esc(p.name)).join(', ')}) uses the same problem title. Ensure each student–problem statement is unique before approval.</p></div>
+      <span class="fs-pill warn">Check uniqueness</span></div>`;
+  };
+
+  // ---- Business-Owner Learning Outcome Validation (advisory only; NOT marks) ----
+  window.renderOutcomeValidationCard = (d, config) => {
+    if (d.student.track === 'standard' || !d.student.owner) {
+      return `<section class="lcard" style="margin-top:16px"><h3>Learning Outcome Validation</h3>
+        <p class="lsub">Not required for the standard / alternate track. Faculty assesses all 100 marks directly.</p></section>`;
+    }
+    const ov = d.student.ownerValidation || {};
+    const opts = config.outcomeValidation || [
+      { id: 'validated', label: 'Validated', desc: 'Student clearly demonstrated the learning outcome in practice.' },
+      { id: 'partial', label: 'Partially validated', desc: 'Useful progress shown; some practical gaps remain.' },
+      { id: 'needs_work', label: 'Needs work', desc: 'Outcome not yet demonstrated in practice.' }
+    ];
+    const current = opts.find(o => o.id === ov.status);
+    const pillCls = ov.status === 'validated' ? 'ok' : ov.status === 'partial' ? 'warn' : ov.status === 'needs_work' ? 'bad' : '';
+    return `<section class="lcard" style="margin-top:16px;border-top:3px solid #f47a10">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">Owner Learning Outcome Validation</h3>
+        <span class="fs-pill ${pillCls}">${current ? esc(current.label) : 'Pending'}</span>
+      </div>
+      <p class="lsub">Advisory feedback only — business owners validate practical learning outcomes; <b>faculty awards all 100 marks</b>.</p>
+      ${d.can.validateOutcomes ? `<form id="fsValidateForm" style="margin-top:10px">
+        <div class="fs-field"><label for="fsValStatus">Outcome status</label>
+          <select id="fsValStatus" required>
+            <option value="">Choose validation status…</option>
+            ${opts.map(o => `<option value="${esc(o.id)}" ${ov.status === o.id ? 'selected' : ''}>${esc(o.label)} — ${esc(o.desc)}</option>`).join('')}
+          </select></div>
+        <div class="fs-field"><label for="fsValNote">Practical observation & feedback</label>
+          <textarea id="fsValNote" rows="3" maxlength="1000" placeholder="What real-world learning or business value did the student demonstrate?">${esc(ov.note)}</textarea></div>
+        <button type="submit" class="lb primary">Save outcome validation</button>
+      </form>` : (ov.status ? `<p style="margin:8px 0 0"><b>${esc(current?.label || ov.status)}</b>${ov.at ? ` · <small>${esc(fmtDate(ov.at))}</small>` : ''}</p>${ov.note ? `<p style="margin:6px 0 0">${esc(ov.note)}</p>` : ''}` : '<p class="muted" style="margin:8px 0 0">Awaiting business owner validation.</p>')}
+    </section>`;
+  };
+
+  // ---- Student: start another problem statement (opt-in or standard track) ----
+  window.openNewProjectModal = (config) => {
+    const domains = (config.domains || []).map(x => `<option value="${esc(x.domain)}">${esc(x.domain)}</option>`).join('');
+    openModal('Start a new problem statement', `
+      <p class="lsub">You can work on multiple problems. Each student–problem title must be unique, and choosing the Family Business track is optional.</p>
+      <form id="fsNewProjForm">
+        <div class="fs-field"><label for="fsNpTrack">Track</label>
+          <select id="fsNpTrack">
+            <option value="family_business">Family business (opt-in, owner validates outcomes)</option>
+            <option value="standard">Standard / alternate case study (no family data required)</option>
+          </select></div>
+        <div class="fs-field"><label for="fsNpTitle">Unique problem title</label>
+          <input id="fsNpTitle" type="text" required maxlength="160" placeholder="e.g. Reducing stock-outs on top 15 SKUs"></div>
+        <div class="fs-field"><label for="fsNpProblem">Problem statement</label>
+          <textarea id="fsNpProblem" rows="3" maxlength="1500" placeholder="Describe the measurable problem in 2–3 sentences."></textarea></div>
+        <div class="fs-grid">
+          <div class="fs-field"><label for="fsNpBiz">Business / case name</label>
+            <input id="fsNpBiz" type="text" maxlength="120" placeholder="Leave blank to reuse current"></div>
+          <div class="fs-field"><label for="fsNpDom">Domain</label>
+            <select id="fsNpDom"><option value="">Choose domain…</option>${domains}</select></div>
+        </div>
+        <div class="fs-row-actions" style="justify-content:flex-end;margin-top:10px">
+          <button type="button" class="lb" data-fs-close="1">Cancel</button>
+          <button type="submit" class="lb primary">Create problem project</button>
+        </div>
+      </form>`, (ov, close) => {
+      ov.querySelector('#fsNewProjForm').onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const created = await req('POST', '/api/students/self-opt-in', {
+            track: ov.querySelector('#fsNpTrack').value,
+            project_title: ov.querySelector('#fsNpTitle').value,
+            problem: ov.querySelector('#fsNpProblem').value,
+            business_name: ov.querySelector('#fsNpBiz').value,
+            domain: ov.querySelector('#fsNpDom').value
+          });
+          close();
+          showToast('New problem project created');
+          location.hash = `#/s/${created.student.id}/work`;
+          window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      };
+    });
+  };
+
   // ---- Print-ready Project Report ----
   window.renderProjectReport = (d, config) => {
     const s = d.student;
@@ -296,8 +388,9 @@
             <dt>Cohort / Batch</dt><dd>${esc(s.cohort_name || s.batch || '—')}</dd>
             <dt>Domain & Tier</dt><dd>${esc(s.domain || '—')} · ${s.tier ? 'Tier ' + s.tier : '—'}</dd>
             <dt>Faculty Mentor</dt><dd>${esc(s.faculty.name)} (${esc(s.faculty.email)})</dd>
-            <dt>Business Owner</dt><dd>${esc(s.owner.name)} (${esc(s.owner.relation || 'Family')})</dd>
-            <dt>Data Consent</dt><dd>${s.consent?.accepted ? `Signed ${fmtDate(s.consent.at)} — ${esc(s.consent.note || '')}` : 'Pending'}</dd>
+            <dt>Owner / Track</dt><dd>${s.owner ? `${esc(s.owner.name)} (${esc(s.owner.relation || 'Family')})` : 'Standard / alternate track (no owner required)'}</dd>
+            <dt>Data Consent</dt><dd>${s.track === 'standard' ? 'Not required (standard track)' : s.consent?.accepted ? `Signed ${fmtDate(s.consent.at)} — ${esc(s.consent.note || '')}` : 'Pending'}</dd>
+            <dt>Outcome Validation</dt><dd>${s.ownerValidation?.status ? `${esc(s.ownerValidation.status)}${s.ownerValidation.note ? ' — ' + esc(s.ownerValidation.note) : ''}` : (s.track === 'standard' ? 'N/A' : 'Pending')}</dd>
             <dt>Handover Decision</dt><dd>${esc(dec)}</dd>
             <dt>Final Score</dt><dd><b>${esc(grade)}</b></dd>
           </dl>
@@ -488,13 +581,15 @@
           <form id="fsPairForm"><div class="fs-grid-3">
             <div class="fs-field"><label for="fsPStu">Student</label><select id="fsPStu" required>${stuU.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
             <div class="fs-field"><label for="fsPFac">Faculty mentor</label><select id="fsPFac" required>${facU.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
-            <div class="fs-field"><label for="fsPOwn">Business owner</label><select id="fsPOwn" required>${ownU.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
+            <div class="fs-field"><label for="fsPTrack">Track</label><select id="fsPTrack"><option value="family_business">Family business (opt-in)</option><option value="standard">Standard / alternate</option></select></div>
+            <div class="fs-field"><label for="fsPOwn">Business owner (optional for standard)</label><select id="fsPOwn"><option value="">None (standard track)</option>${ownU.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>
             <div class="fs-field"><label for="fsPCoh">Cohort</label><select id="fsPCoh">${cohorts.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+            <div class="fs-field"><label for="fsPTitle">Unique problem title</label><input id="fsPTitle" placeholder="Optional unique title"></div>
             <div class="fs-field"><label for="fsPRoll">Roll no</label><input id="fsPRoll" placeholder="BBA24-001"></div>
-            <div class="fs-field"><label for="fsPBiz">Business name</label><input id="fsPBiz" placeholder="Sharma Traders"></div>
+            <div class="fs-field"><label for="fsPBiz">Business / case name</label><input id="fsPBiz" placeholder="Sharma Traders"></div>
           </div><button type="submit" class="lb primary">Create project pairing</button></form></section>
         <section class="lcard"><h3>Bulk CSV Roster Import</h3>
-          <p class="lsub">Required headers: <code>student_name,student_email,roll_no,batch,faculty_email,owner_name,owner_email,owner_relation,business_name,business_sector,domain,tier</code></p>
+          <p class="lsub">Headers: <code>student_name,student_email,roll_no,batch,faculty_email,owner_name,owner_email,owner_relation,business_name,business_sector,domain,tier,track,project_title</code> (owner columns optional when <code>track=standard</code>).</p>
           <form id="fsCsvForm">
             <div class="fs-field"><textarea id="fsCsvText" rows="6" placeholder="student_name,student_email,roll_no,batch,faculty_email,owner_name,owner_email,owner_relation,business_name,business_sector,domain,tier&#10;Riya Patel,riya@example.edu,BBA24-051,BBA 2024–27,kavya.menon@faculty.example.edu,Kiran Patel,kiran@example.com,Father,Patel Textiles,Retail · Surat,Marketing,2"></textarea></div>
             <button type="submit" class="lb primary">Import CSV rows</button>
@@ -630,13 +725,27 @@
           await req('POST', '/api/admin/students', {
             user_id: Number(document.getElementById('fsPStu').value),
             faculty_id: Number(document.getElementById('fsPFac').value),
-            owner_id: Number(document.getElementById('fsPOwn').value),
+            track: document.getElementById('fsPTrack').value,
+            owner_id: document.getElementById('fsPOwn').value ? Number(document.getElementById('fsPOwn').value) : null,
             cohort_id: Number(document.getElementById('fsPCoh').value),
+            project_title: document.getElementById('fsPTitle').value,
             roll_no: document.getElementById('fsPRoll').value,
             business_name: document.getElementById('fsPBiz').value
           });
           showToast('Student project pairing created');
           window.__refreshPage?.();
+        } catch (err) { showToast(err.message, 'err'); }
+      });
+    } else if (id === 'fsValidateForm') {
+      e.preventDefault();
+      await run(async () => {
+        try {
+          await req('POST', `/api/students/${sid}/validate-outcomes`, {
+            status: document.getElementById('fsValStatus').value,
+            note: document.getElementById('fsValNote').value
+          });
+          showToast('Learning outcome validation saved');
+          window.__refreshProject?.();
         } catch (err) { showToast(err.message, 'err'); }
       });
     } else if (id === 'fsCsvForm') {
@@ -677,6 +786,7 @@
     if (!el) return;
     if (el.dataset.fsExport) { window.downloadProjectJson(Number(el.dataset.fsExport)); }
     else if (el.dataset.fsPrint) { window.print(); }
+    else if (el.dataset.fsNewproj) { window.openNewProjectModal?.(window.__config || {}); }
     else if (el.dataset.fsRetry) { window.__refreshPage?.(); }
     else if (el.dataset.fsSetweek) {
       const v = document.getElementById('fsWeekSel')?.value;

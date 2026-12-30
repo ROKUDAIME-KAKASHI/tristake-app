@@ -69,9 +69,15 @@ const competencies = [
 const rubric = [
   { id: 'r1', title: 'Conceptual mastery & critical adaptation', owner: 'faculty', max: 30, desc: 'Applies frameworks accurately and critiques where textbook theory diverges from MSME reality.' },
   { id: 'r2', title: 'Evidence & methodological rigour', owner: 'faculty', max: 25, desc: 'Claims backed by verifiable primary data (bills, logs, interviews), with no generic fluff.' },
-  { id: 'r5', title: 'Portfolio quality & reflective maturity', owner: 'faculty', max: 15, desc: 'Honest, evidence-linked competence sheet and a crisp executive handover briefing.' },
-  { id: 'r3', title: 'Practical feasibility & alignment', owner: 'owner', max: 15, desc: 'Respects real cash, staffing and relationship constraints without disrupting daily operations.' },
-  { id: 'r4', title: 'Business value creation / insight', owner: 'owner', max: 15, desc: 'Delivered measurable lift, or uncovered a validated blind spot that saves future capital.' }
+  { id: 'r3', title: 'Practical feasibility & alignment', owner: 'faculty', max: 15, desc: 'Respects real cash, staffing and relationship constraints without disrupting daily operations.' },
+  { id: 'r4', title: 'Business value creation / insight', owner: 'faculty', max: 15, desc: 'Delivered measurable lift, or uncovered a validated blind spot that saves future capital.' },
+  { id: 'r5', title: 'Portfolio quality & reflective maturity', owner: 'faculty', max: 15, desc: 'Honest, evidence-linked competence sheet and a crisp executive handover briefing.' }
+];
+
+const outcomeValidation = [
+  { id: 'validated', label: 'Validated', desc: 'The student clearly demonstrated this learning outcome in the business.' },
+  { id: 'partial', label: 'Partially validated', desc: 'Useful progress shown, though some practical gaps remain.' },
+  { id: 'needs_work', label: 'Needs work', desc: 'The learning outcome has not yet been demonstrated in practice.' }
 ];
 
 const bands = [
@@ -125,8 +131,8 @@ const milestones = [
   { key: 'f_audit', week: 7, role: 'faculty', title: 'Framework & data audit', desc: 'Check the frameworks used and the quality of the data.' },
   { key: 'o_pilot', week: 10, role: 'owner', title: 'Live pilot observation', desc: 'Observe the pilot running in the business and note what you saw.' },
   { key: 's_defence', week: 14, role: 'student', title: 'Portfolio defence & reflection', desc: 'Present the portfolio and the reflection.' },
-  { key: 'f_grade', week: 14, role: 'faculty', title: 'Final grading (70 marks)', desc: 'Score the three faculty criteria and lock the grade.' },
-  { key: 'o_verify', week: 14, role: 'owner', title: 'Value verification (30 marks)', desc: 'Score the two owner criteria and confirm the value created.' }
+  { key: 'f_grade', week: 14, role: 'faculty', title: 'Final grading (100 marks)', desc: 'Score all five rubric criteria and lock the grade (informed by owner validation).' },
+  { key: 'o_verify', week: 14, role: 'owner', title: 'Learning outcome validation', desc: 'Validate student learning outcomes as advisory input (faculty awards all 100 marks).' }
 ];
 
 const TOTAL_WEEKS = 14;
@@ -137,4 +143,4 @@ const handoverDecisions = [
   { id: 'kill', label: 'Stop / Kill it', desc: 'Park it and document what was learned.' }
 ];
 
-module.exports = { tiers, domains, competencies, rubric, bands, checklist, milestones, TOTAL_WEEKS, handoverDecisions };
+module.exports = { tiers, domains, competencies, rubric, outcomeValidation, bands, checklist, milestones, TOTAL_WEEKS, handoverDecisions };
