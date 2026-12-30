@@ -38,27 +38,28 @@ function generateTempPassword() {
   return crypto.randomBytes(9).toString('base64url');
 }
 
-// Simple sliding-window in-memory rate limiter (good per server instance; use Redis/Edge KV for multi-region strict limits).
+// Per-key window tracking so pruning always respects each bucket's own windowMs.
 const buckets = new Map();
 let lastPrune = Date.now();
 
 function checkRateLimit(key, maxHits, windowMs) {
   const now = Date.now();
   if (now - lastPrune > 5 * 60_000) {
-    for (const [k, hits] of buckets.entries()) {
-      const alive = hits.filter(t => now - t < windowMs);
+    for (const [k, entry] of buckets.entries()) {
+      const alive = entry.hits.filter(t => now - t < entry.windowMs);
       if (!alive.length) buckets.delete(k);
-      else buckets.set(k, alive);
+      else buckets.set(k, { hits: alive, windowMs: entry.windowMs });
     }
     lastPrune = now;
   }
-  const hits = (buckets.get(key) || []).filter(t => now - t < windowMs);
+  const existing = buckets.get(key);
+  const hits = (existing ? existing.hits : []).filter(t => now - t < windowMs);
   if (hits.length >= maxHits) {
     const retryAfter = Math.ceil((hits[0] + windowMs - now) / 1000);
     return { ok: false, retryAfter: Math.max(1, retryAfter) };
   }
   hits.push(now);
-  buckets.set(key, hits);
+  buckets.set(key, { hits, windowMs });
   return { ok: true, remaining: maxHits - hits.length };
 }
 
@@ -67,9 +68,12 @@ function resetRateLimits() {
 }
 
 function clientIp(req) {
+  // Prefer single proxy header when present, capped in length to prevent memory abuse.
+  const realIp = req.headers['x-real-ip'];
+  if (realIp) return String(realIp).trim().slice(0, 64);
   const fwd = req.headers['x-forwarded-for'];
-  if (fwd) return String(fwd).split(',')[0].trim();
-  return req.socket?.remoteAddress || 'unknown';
+  if (fwd) return String(fwd).split(',')[0].trim().slice(0, 64);
+  return String(req.socket?.remoteAddress || 'unknown').slice(0, 64);
 }
 
 // Magic-byte verification so renamed executables cannot masquerade as documents or images.

@@ -20,9 +20,8 @@ const MAGIC_LINK_MINUTES = 30;
 const START_TIME = Date.now();
 
 function isDemoMode() {
-  if (process.env.DEMO_MODE === 'false') return false;
-  if (process.env.DEMO_MODE === 'true') return true;
-  return process.env.NODE_ENV !== 'production';
+  // Secure default: demo/passwordless endpoints stay OFF unless explicitly enabled.
+  return process.env.DEMO_MODE === 'true';
 }
 
 // Database opens once per server instance; every request waits for it.
@@ -98,18 +97,28 @@ function readRaw(req, max) {
   });
 }
 
+function safeDecode(s) {
+  try { return decodeURIComponent(s); } catch { return null; }
+}
+
 function cookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) {
+      const val = safeDecode(part.slice(i + 1).trim());
+      if (val !== null) out[part.slice(0, i).trim()] = val;
+    }
   }
   return out;
 }
 
+function isHttpsReq(req) {
+  return req?.headers?.['x-forwarded-proto'] === 'https' || process.env.COOKIE_SECURE === 'true';
+}
+
 function setSessionCookie(req, res, token) {
-  const isHttps = req.headers['x-forwarded-proto'] === 'https' || process.env.COOKIE_SECURE === 'true';
-  const secure = isHttps ? '; Secure' : '';
+  const secure = isHttpsReq(req) ? '; Secure' : '';
   res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${60 * 60 * 24 * SESSION_DAYS}${secure}`);
 }
 
@@ -136,8 +145,10 @@ function parseJsonSafe(raw, fallback) {
   try { return JSON.parse(raw); } catch { return fallback; }
 }
 
+// Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) before RFC-4180 quoting.
 function csvCell(v) {
-  const s = String(v ?? '');
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return `"${s.replace(/"/g, '""')}"`;
 }
 
@@ -258,9 +269,12 @@ async function currentUser(req) {
   };
 }
 
-async function requireUser(req) {
+async function requireUser(req, { allowTempPassword = false } = {}) {
   const u = await currentUser(req);
   if (!u) fail(401, 'Please sign in');
+  if (u.must_change_password && !allowTempPassword) {
+    fail(403, 'Please change your temporary password before continuing.');
+  }
   return u;
 }
 
@@ -675,9 +689,20 @@ route('POST', '/api/auth/login', async ({ req, res }) => {
   const password = String(body.password || '');
   enforceRate(req, 'login', 12, 5 * 60_000, email);
   if (!password) fail(400, 'Enter your password');
-  const user = await db.get('SELECT id, name, email, role, title, password_hash, active, must_change_password FROM users WHERE LOWER(email) = ?', email);
+  const user = await db.get('SELECT id, name, email, role, title, password_hash, active, must_change_password, failed_attempts, locked_until FROM users WHERE LOWER(email) = ?', email);
+  if (user?.locked_until && user.locked_until > now()) {
+    fail(429, 'Account temporarily locked after too many failed attempts. Try again later.');
+  }
   if (!user || !user.active || !A.verifyPassword(password, user.password_hash)) {
+    if (user) {
+      const attempts = (user.failed_attempts || 0) + 1;
+      const locked = attempts >= 8 ? plusMs(15 * 60_000) : null;
+      await db.run('UPDATE users SET failed_attempts = ?, locked_until = ? WHERE id = ?', locked ? 0 : attempts, locked, user.id);
+    }
     fail(401, 'Invalid email or password');
+  }
+  if (user.failed_attempts || user.locked_until) {
+    await db.run('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?', user.id);
   }
   await createSession(req, res, user.id);
   return {
@@ -693,7 +718,16 @@ async function issueMagicLink(req, user, createdBy = null) {
   const expires = plusMs(MAGIC_LINK_MINUTES * 60_000);
   await db.run('INSERT INTO magic_links (token_hash, user_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
     tokenHash, user.id, createdBy, created, expires);
-  const origin = process.env.APP_URL || `http://${req.headers.host || 'localhost:3011'}`;
+  let origin;
+  if (process.env.APP_URL) {
+    origin = process.env.APP_URL;
+  } else if (isDemoMode()) {
+    const rawHost = String(req.headers.host || 'localhost:3011').trim();
+    if (!/^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost)) fail(400, 'Invalid Host header');
+    origin = `${isHttpsReq(req) ? 'https' : 'http'}://${rawHost}`;
+  } else {
+    fail(500, 'APP_URL must be configured on this server before issuing magic sign-in links.');
+  }
   const link = `${origin.replace(/\/+$/, '')}/#magic=${rawToken}`;
   const emailRes = await sendEmail({
     to: user.email,
@@ -742,8 +776,8 @@ route('POST', '/api/auth/magic-link/consume', async ({ req, res }) => {
   };
 });
 
-route('POST', '/api/auth/password', async ({ req }) => {
-  const user = await requireUser(req);
+route('POST', '/api/auth/password', async ({ req, res }) => {
+  const user = await requireUser(req, { allowTempPassword: true });
   const b = await readJson(req);
   const currentPassword = String(b.currentPassword || '');
   const newPassword = String(b.newPassword || '');
@@ -752,7 +786,10 @@ route('POST', '/api/auth/password', async ({ req }) => {
   if (!row.must_change_password && !A.verifyPassword(currentPassword, row.password_hash)) {
     fail(400, 'Current password is incorrect');
   }
-  await db.run('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', A.hashPassword(newPassword), user.id);
+  await db.run('UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0, locked_until = NULL WHERE id = ?', A.hashPassword(newPassword), user.id);
+  // Revoke all previous sessions and rotate caller's session token.
+  await db.run('DELETE FROM sessions WHERE user_id = ?', user.id);
+  await createSession(req, res, user.id);
   return { ok: true };
 });
 
@@ -763,7 +800,7 @@ route('POST', '/api/logout', async ({ req, res }) => {
   return { ok: true };
 });
 
-route('GET', '/api/me', async ({ req }) => ({ user: await requireUser(req) }));
+route('GET', '/api/me', async ({ req }) => ({ user: await requireUser(req, { allowTempPassword: true }) }));
 
 // ---- Notifications APIs ----
 route('GET', '/api/notifications', async ({ req }) => {
@@ -1592,7 +1629,13 @@ route('PUT', '/api/admin/students/:id', async ({ req, params }) => {
   if (!existing) fail(404, 'Student project not found');
   const b = await readJson(req);
   const facultyId = b.faculty_id ? Number(b.faculty_id) : existing.faculty_id;
-  const ownerId = b.owner_id ? Number(b.owner_id) : existing.owner_id;
+  const ownerId = b.owner_id === undefined ? existing.owner_id : (b.owner_id ? Number(b.owner_id) : null);
+  const fac = await db.get("SELECT id FROM users WHERE id = ? AND role = 'faculty'", facultyId);
+  if (!fac) fail(400, 'Assigned mentor must be a valid faculty account');
+  if (ownerId !== null) {
+    const own = await db.get("SELECT id FROM users WHERE id = ? AND role = 'owner'", ownerId);
+    if (!own) fail(400, 'Assigned owner must be a valid business owner account');
+  }
   const cohortId = b.cohort_id === undefined ? existing.cohort_id : (b.cohort_id ? Number(b.cohort_id) : null);
   const archived = b.archived === undefined ? existing.archived : (b.archived ? 1 : 0);
   await db.run(`UPDATE students SET faculty_id = ?, owner_id = ?, cohort_id = ?, business_name = ?, business_sector = ?, roll_no = ?, batch = ?, archived = ? WHERE id = ?`,
@@ -1733,7 +1776,9 @@ const MIME = {
 };
 
 function serveStatic(req, res, pathname) {
-  const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
+  const decoded = pathname === '/' ? 'index.html' : safeDecode(pathname);
+  if (decoded === null) return send(res, 400, 'Bad request');
+  const rel = decoded.replace(/^\/+/, '');
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Forbidden');
   fs.readFile(file, (err, data) => {
@@ -1743,8 +1788,9 @@ function serveStatic(req, res, pathname) {
     }
     const ext = path.extname(file);
     const etag = '"' + crypto.createHash('sha1').update(data).digest('hex').slice(0, 16) + '"';
+    const extraHeaders = isHttpsReq(req) ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {};
     if (req.headers['if-none-match'] === etag) {
-      res.writeHead(304, { ETag: etag, ...SECURITY_HEADERS });
+      res.writeHead(304, { ETag: etag, ...SECURITY_HEADERS, ...extraHeaders });
       res.end();
       return;
     }
@@ -1753,7 +1799,8 @@ function serveStatic(req, res, pathname) {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': cache,
       ETag: etag,
-      ...SECURITY_HEADERS
+      ...SECURITY_HEADERS,
+      ...extraHeaders
     });
     res.end(data);
   });
@@ -1761,6 +1808,9 @@ function serveStatic(req, res, pathname) {
 
 // ---------------------------------------------------------------- handler
 async function handler(req, res) {
+  if (isHttpsReq(req)) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
 
@@ -1771,16 +1821,23 @@ async function handler(req, res) {
     return send(res, 503, { error: 'The database is not reachable. Check your database settings.' });
   }
 
-  // CSRF defense for state-changing requests.
+  // CSRF defense for state-changing requests (Sec-Fetch-Site, Origin, and Referer fallback).
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const sfs = req.headers['sec-fetch-site'];
     if (sfs && sfs === 'cross-site') return send(res, 403, { error: 'Cross-site request blocked' });
     const origin = req.headers.origin;
+    const referer = req.headers.referer;
     if (origin) {
       try {
         if (new URL(origin).host !== req.headers.host) return send(res, 403, { error: 'Cross-site request blocked' });
       } catch {
         return send(res, 403, { error: 'Invalid origin header' });
+      }
+    } else if (referer) {
+      try {
+        if (new URL(referer).host !== req.headers.host) return send(res, 403, { error: 'Cross-site request blocked' });
+      } catch {
+        return send(res, 403, { error: 'Invalid referer header' });
       }
     }
   }
@@ -1789,7 +1846,12 @@ async function handler(req, res) {
     if (r.method !== req.method) continue;
     const m = url.pathname.match(r.re);
     if (!m) continue;
-    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+    const params = {};
+    for (let i = 0; i < r.keys.length; i++) {
+      const val = safeDecode(m[i + 1]);
+      if (val === null) return send(res, 400, { error: 'Malformed URL parameter' });
+      params[r.keys[i]] = val;
+    }
     try {
       const result = await r.handler({ req, res, params, url });
       if (result === STREAM) return;
