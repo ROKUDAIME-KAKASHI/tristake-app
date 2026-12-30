@@ -1,26 +1,48 @@
-// Database: schema, sample data, and a small async adapter.
+// Database: versioned migrations, sample data, and a small async adapter.
 //  - Locally: Node's built-in SQLite (node:sqlite), a file in data/. Nothing to install.
-//  - On Vercel (or anywhere TURSO_DATABASE_URL is set): a hosted Turso (libSQL) database,
-//    which speaks the same SQLite dialect, so the queries are identical.
-// Uploaded files are stored in the database too, so the app keeps no state on disk in production.
+//  - On Vercel (or anywhere TURSO_DATABASE_URL is set): a hosted Turso (libSQL) database.
+// Uploaded files are stored in the database by default (optional object-storage metadata ready).
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { milestones } = require('./framework');
+const { hashPassword } = require('./auth');
 
 // --data=<folder> keeps a separate local database (used for testing without touching the demo data).
 const dataArg = process.argv.find(a => a.startsWith('--data='));
 const DATA_DIR = path.resolve(__dirname, dataArg ? dataArg.slice(7) : 'data');
 const DB_FILE = path.join(DATA_DIR, 'tristake.db');
-const UPLOAD_DIR = path.join(DATA_DIR, 'uploads'); // only for files uploaded by older local versions
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+
+const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || 'demo1234';
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  applied_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
-  role TEXT NOT NULL CHECK (role IN ('student','faculty','owner')),
-  title TEXT
+  role TEXT NOT NULL CHECK (role IN ('student','faculty','owner','admin')),
+  title TEXT,
+  password_hash TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS cohorts (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  academic_year TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS students (
@@ -28,6 +50,7 @@ CREATE TABLE IF NOT EXISTS students (
   user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
   faculty_id INTEGER NOT NULL REFERENCES users(id),
   owner_id INTEGER NOT NULL REFERENCES users(id),
+  cohort_id INTEGER REFERENCES cohorts(id),
   owner_relation TEXT,
   roll_no TEXT,
   batch TEXT,
@@ -37,7 +60,17 @@ CREATE TABLE IF NOT EXISTS students (
   tier INTEGER CHECK (tier IN (1,2,3)),
   project_title TEXT,
   problem TEXT,
-  grade_state TEXT NOT NULL DEFAULT 'open' CHECK (grade_state IN ('open','locked','released'))
+  grade_state TEXT NOT NULL DEFAULT 'open' CHECK (grade_state IN ('open','locked','released')),
+  consent_at TEXT,
+  consent_by INTEGER REFERENCES users(id),
+  consent_note TEXT,
+  nda_accepted INTEGER NOT NULL DEFAULT 0,
+  due_overrides TEXT,
+  reflection TEXT,
+  video_url TEXT,
+  context_url TEXT,
+  handover_decision TEXT,
+  archived INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS competence (
@@ -72,9 +105,12 @@ CREATE TABLE IF NOT EXISTS files (
   user_id INTEGER NOT NULL REFERENCES users(id),
   name TEXT NOT NULL,
   size INTEGER NOT NULL,
-  stored TEXT NOT NULL DEFAULT '',  -- legacy: path under data/uploads for files saved before v0.3
+  stored TEXT NOT NULL DEFAULT '',
+  mime_verified INTEGER NOT NULL DEFAULT 1,
+  storage_provider TEXT NOT NULL DEFAULT 'db',
+  external_url TEXT,
   at TEXT NOT NULL,
-  data BLOB                         -- the file itself
+  data BLOB
 );
 
 CREATE TABLE IF NOT EXISTS milestone_status (
@@ -84,6 +120,17 @@ CREATE TABLE IF NOT EXISTS milestone_status (
   by_user INTEGER REFERENCES users(id),
   at TEXT NOT NULL,
   PRIMARY KEY (student_id, key)
+);
+
+CREATE TABLE IF NOT EXISTS proposal_versions (
+  id INTEGER PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  user_id INTEGER REFERENCES users(id),
+  project_title TEXT,
+  problem TEXT,
+  domain TEXT,
+  tier INTEGER,
+  at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS comments (
@@ -100,20 +147,53 @@ CREATE TABLE IF NOT EXISTS activity (
   user_id INTEGER REFERENCES users(id),
   text TEXT NOT NULL,
   at TEXT NOT NULL,
-  audience TEXT NOT NULL DEFAULT 'all'  -- all | faculty | faculty_owner: who may read this entry
+  audience TEXT NOT NULL DEFAULT 'all'
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  expires_at TEXT
 );
 
--- Feedback the student must act on: from mentor / family notes, or added by hand.
+CREATE TABLE IF NOT EXISTS magic_links (
+  id INTEGER PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  student_id INTEGER REFERENCES students(id),
+  kind TEXT NOT NULL DEFAULT 'info',
+  title TEXT NOT NULL,
+  body TEXT,
+  at TEXT NOT NULL,
+  read_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS grade_appeals (
+  id INTEGER PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed','resolved')),
+  resolution TEXT,
+  resolved_by INTEGER REFERENCES users(id),
+  at TEXT NOT NULL,
+  resolved_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS todos (
   id INTEGER PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(id),
-  source TEXT NOT NULL,           -- ms:<touchpoint key> | changes | manual
+  source TEXT NOT NULL,
   text TEXT NOT NULL,
   by_user INTEGER REFERENCES users(id),
   at TEXT NOT NULL,
@@ -121,7 +201,6 @@ CREATE TABLE IF NOT EXISTS todos (
   done_note TEXT
 );
 
--- Reminders a mentor or family member sends; shown to the student until seen.
 CREATE TABLE IF NOT EXISTS nudges (
   id INTEGER PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(id),
@@ -137,9 +216,12 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
-// Children first, so foreign keys never block the drop.
-const TABLES = ['nudges', 'todos', 'sessions', 'activity', 'comments', 'milestone_status', 'files', 'checklist_status',
-  'rubric_scores', 'competence', 'students', 'users', 'settings'];
+const TABLES = [
+  'grade_appeals', 'notifications', 'magic_links', 'proposal_versions',
+  'nudges', 'todos', 'sessions', 'activity', 'comments', 'milestone_status',
+  'files', 'checklist_status', 'rubric_scores', 'competence', 'students',
+  'cohorts', 'users', 'settings', 'schema_migrations'
+];
 
 function daysAgo(n, hour = 11) {
   const d = new Date();
@@ -148,8 +230,16 @@ function daysAgo(n, hour = 11) {
   return d.toISOString();
 }
 
-// Sample people and businesses (all fictional).
+function dateOffsetDays(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 const SEED = {
+  admin: [
+    { key: 'hod', name: 'Dr. Meenakshi Nair', email: 'hod.bba@faculty.example.edu', title: 'Head of Department · BBA' }
+  ],
   faculty: [
     { key: 'kavya', name: 'Dr. Kavya Menon', email: 'kavya.menon@faculty.example.edu', title: 'Course in-charge, BBA Sem 5' },
     { key: 'arjun', name: 'Prof. Arjun Rao', email: 'arjun.rao@faculty.example.edu', title: 'Faculty mentor, BBA Sem 5' }
@@ -164,7 +254,8 @@ const SEED = {
       done: { s_pitch: [44, 'Pitch submitted with Tier 3 request.'], f_scope: [42, 'Approved. Keep the referral incentive within the ₹500 cap.'], o_access: [41, 'Access to the last 6 months of WhatsApp inquiries and the price sheet. Pilot budget ₹15,000.'], s_mid: [9, 'Drop-off analysis and new catalogue draft attached.'], f_audit: [6, 'STP and value-based pricing applied well. Add a control group for the pilot.'] },
       comp: { academic: [2, 4, null], data: [2, 3.5, null], commercial: [2, null, null], comm: [3, null, null], exec: [2, null, null] },
       rubric: {},
-      checks: { c1: 'Baseline: 100 inquiries/month, 35% conversion (indexed)', c2: 'STP + value-based pricing, critique attached', c6: '', c10: 'drive.example/ctx-card' },
+      checks: { c1: 'Baseline: 100 inquiries/month, 35% conversion (indexed)', c2: 'STP + value-based pricing, critique attached', c6: '', c10: 'https://drive.example/ctx-card' },
+      consent: { note: 'Anonymised sales counts permitted; customer phone numbers masked.', days: 41 },
       comments: [['kavya', 6, 'Good mid-point work. Before the pilot starts, agree the stop-loss rule with your father in writing.'], ['student', 5, 'Done, we agreed to stop if returns cross 8% in week 1.']]
     },
     {
@@ -185,7 +276,7 @@ const SEED = {
       problem: 'Dispatch takes 2 days longer than promised to distributors; nobody knows where the time goes.',
       done: { s_pitch: [45, ''], f_scope: [43, 'Approved.'], o_access: [43, 'Floor access Mon–Wed, 10am–1pm.'], s_mid: [2, 'Time-study sheets from 6 shifts uploaded.'] },
       comp: { academic: [3, null, null], data: [2, null, null], commercial: [2, null, null], comm: [3, null, null], exec: [3, null, null] },
-      rubric: {}, checks: { c1: 'Dispatch lead time 5.1 days (baseline)', c6: '', c10: '' }, comments: []
+      rubric: {}, checks: { c1: 'Dispatch lead time 5.1 days (baseline)', c6: '', c10: '' }, consent: { note: 'Floor observation permitted with staff notice.', days: 43 }, comments: []
     },
     {
       name: 'Karthik Gowda', roll: 'BBA23-019', batch: 'BBA 2023–26 · Sec A', faculty: 'kavya',
@@ -205,7 +296,7 @@ const SEED = {
       problem: 'Outlet supervisors leave within 4 months on average; the role has never been written down.',
       done: { s_pitch: [44, ''], f_scope: [41, 'Approved.'], o_access: [40, 'Access to staff records with salaries masked.'], s_mid: [8, 'Interview notes from 3 supervisors.'], f_audit: [5, 'Solid. Anonymise the interview quotes in the dossier.'] },
       comp: { academic: [3, 4, null], data: [2, 3, null], commercial: [2, 3, null], comm: [3, 4, null], exec: [3, 4, null] },
-      rubric: {}, checks: { c1: '', c2: '', c6: '', c7: '', c10: '' }, comments: []
+      rubric: {}, checks: { c1: '', c2: '', c6: '', c7: '', c10: '' }, consent: { note: 'Staff interviews permitted; salaries masked.', days: 40 }, comments: []
     },
     {
       name: 'Vikram Jain', roll: 'BBA23-040', batch: 'BBA 2023–26 · Sec A', faculty: 'kavya',
@@ -216,7 +307,7 @@ const SEED = {
       done: { s_pitch: [46, ''], f_scope: [44, 'Approved.'], o_access: [44, 'Budget ₹25,000 for referral vouchers.'], s_mid: [12, ''], f_audit: [10, 'The referral data is thin; only 11 referrals tracked so far.'], o_pilot: [4, 'Watched two weekends of the pilot. Customers liked the vouchers.'] },
       comp: { academic: [2, 3, null], data: [2, 2.5, 5], commercial: [3, 3, 5], comm: [3, 3.5, 5], exec: [2, 3, 5] },
       rubric: { r1: 17, r2: 13, r5: 10, r3: 15, r4: 14 },
-      checks: { c1: '', c2: '', c3: 'Voucher photos and referral register', c6: '', c10: '', c13: '' }, comments: []
+      checks: { c1: '', c2: '', c3: 'Voucher photos and referral register', c6: '', c10: '', c13: '' }, consent: { note: 'Voucher pilot approved up to ₹25,000.', days: 44 }, comments: []
     },
     {
       name: 'Sneha Kulkarni', roll: 'BBA23-022', batch: 'BBA 2023–26 · Sec A', faculty: 'kavya',
@@ -234,7 +325,10 @@ const SEED = {
       done: { s_pitch: [48, ''], f_scope: [46, 'Approved. Ambitious but well scoped.'], o_access: [46, 'Full bay access and driver logs.'], s_mid: [24, ''], f_audit: [22, 'Excellent data discipline.'], o_pilot: [15, 'Bay waiting time visibly down. Drivers use the sheet.'], s_defence: [3, 'Defence presented to panel.'], f_grade: [2, 'Graded.'], o_verify: [2, 'Verified: waiting time down from 3.4 to 1.9 hours.'] },
       comp: { academic: [2, 4, null], data: [2, 4.5, 4], commercial: [2, 4, 4.5], comm: [3, 4, 4], exec: [2, 4.5, 5] },
       rubric: { r1: 25, r2: 22, r5: 12, r3: 13, r4: 13 }, grade: 'released',
-      checks: { c1: '', c2: '', c3: '', c4: '', c5: '', c6: '', c7: '', c8: '', c9: '', c10: '', c11: '', c12: 'youtube.example/unlisted-pitch', c13: '', c14: '' }, comments: []
+      reflection: 'Textbook queuing theory assumed steady arrival intervals, whereas our freight trucks clustered around highway toll windows and mandi auctions. Simple slot confirmation via WhatsApp cut wait times far more than complex scheduling software would have.',
+      handoverDecision: 'scale',
+      checks: { c1: '', c2: '', c3: '', c4: '', c5: '', c6: '', c7: '', c8: '', c9: '', c10: '', c11: '', c12: 'https://youtube.example/unlisted-pitch', c13: '', c14: '' },
+      consent: { note: 'Bay logs approved with driver phone numbers removed.', days: 46 }, comments: []
     },
     {
       name: 'Nikhil Bhat', roll: 'BBA23-008', batch: 'BBA 2023–26 · Sec B', faculty: 'arjun',
@@ -244,7 +338,7 @@ const SEED = {
       problem: 'Repeat purchase rate on the website is under 10%.',
       done: { s_pitch: [42, ''], f_scope: [40, 'Approved.'], o_access: [39, 'Website order export shared.'] },
       comp: { academic: [2, null, null], data: [2, null, null], commercial: [3, null, null], comm: [3, null, null], exec: [2, null, null] },
-      rubric: {}, checks: { c6: '' }, comments: []
+      rubric: {}, checks: { c6: '' }, consent: { note: 'Anonymised order export permitted.', days: 39 }, comments: []
     },
     {
       name: 'Pooja Desai', roll: 'BBA23-029', batch: 'BBA 2023–26 · Sec B', faculty: 'arjun',
@@ -254,24 +348,36 @@ const SEED = {
       problem: 'Dead stock after the school season ties up about a fifth of inventory value.',
       done: { s_pitch: [43, ''], f_scope: [41, 'Approved.'], o_access: [40, ''], s_mid: [7, ''] },
       comp: { academic: [3, null, null], data: [3, null, null], commercial: [2, null, null], comm: [3, null, null], exec: [3, null, null] },
-      rubric: {}, checks: { c1: '', c6: '' }, comments: []
+      rubric: {}, checks: { c1: '', c6: '' }, consent: { note: 'SKU summaries permitted.', days: 40 }, comments: []
     }
   ]
 };
 
 const MILESTONE_ROLE = { s: 'student', f: 'faculty', o: 'owner' };
 
-// The sample data as a list of [sql, args] statements, run in one transaction.
-// Ids are fixed, so two servers starting at once cannot seed twice (the second insert fails and rolls back).
 function seedStatements() {
   const st = [];
   const add = (sql, ...args) => st.push([sql, args]);
+  const createdAt = daysAgo(55);
+  const pwHash = hashPassword(DEMO_PASSWORD);
   let uid = 0;
   let sid = 0;
+
+  // Two active cohorts anchored to Week 8 relative to today.
+  const startDate = dateOffsetDays(-49);
+  const endDate = dateOffsetDays(49);
+  add('INSERT INTO cohorts (id, name, academic_year, start_date, end_date, archived, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+    1, 'BBA 2023–26 · Sec A', '2026–27', startDate, endDate, createdAt);
+  add('INSERT INTO cohorts (id, name, academic_year, start_date, end_date, archived, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+    2, 'BBA 2023–26 · Sec B', '2026–27', startDate, endDate, createdAt);
+
   const insUser = (name, email, role, title) => {
-    add('INSERT INTO users (id, name, email, role, title) VALUES (?, ?, ?, ?, ?)', ++uid, name, email, role, title);
+    add('INSERT INTO users (id, name, email, role, title, password_hash, active, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)',
+      ++uid, name, email, role, title, pwHash, createdAt);
     return uid;
   };
+
+  for (const a of SEED.admin) insUser(a.name, a.email, 'admin', a.title);
 
   const facultyIds = {};
   for (const f of SEED.faculty) facultyIds[f.key] = insUser(f.name, f.email, 'faculty', f.title);
@@ -283,16 +389,23 @@ function seedStatements() {
     const ownerSlug = s.owner.name.toLowerCase().replace(/[^a-z]+/g, '.');
     const ownerId = insUser(s.owner.name, `${ownerSlug}@family.example.com`, 'owner', `${s.owner.relation} · ${s.business}`);
     const facultyId = facultyIds[s.faculty];
+    const cohortId = s.batch.includes('Sec B') ? 2 : 1;
     const id = ++sid;
     if (id === 1) Object.assign(firstStudent, { id, userId });
     add(`INSERT INTO students
-      (id, user_id, faculty_id, owner_id, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, project_title, problem, grade_state)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id, userId, facultyId, ownerId, s.owner.relation, s.roll, s.batch, s.business, s.sector,
-    s.domain, s.tier, s.title || null, s.problem || null, s.grade || 'open');
+      (id, user_id, faculty_id, owner_id, cohort_id, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, project_title, problem, grade_state, consent_at, consent_by, consent_note, nda_accepted, reflection, handover_decision, archived)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    id, userId, facultyId, ownerId, cohortId, s.owner.relation, s.roll, s.batch, s.business, s.sector,
+    s.domain, s.tier, s.title || null, s.problem || null, s.grade || 'open',
+    s.consent ? daysAgo(s.consent.days) : null, s.consent ? ownerId : null, s.consent ? s.consent.note : null, s.consent ? 1 : 0,
+    s.reflection || null, s.handoverDecision || null);
+
+    if (s.title || s.problem) {
+      add('INSERT INTO proposal_versions (student_id, user_id, project_title, problem, domain, tier, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        id, userId, s.title || null, s.problem || null, s.domain || null, s.tier || null, daysAgo(s.done?.s_pitch ? s.done.s_pitch[0] : 10));
+    }
 
     const who = { student: userId, faculty: facultyId, owner: ownerId };
-
     for (const [compId, [b, f, p]] of Object.entries(s.comp)) {
       add('INSERT INTO competence (student_id, comp_id, baseline, faculty, parent) VALUES (?, ?, ?, ?, ?)', id, compId, b, f, p);
     }
@@ -315,23 +428,27 @@ function seedStatements() {
     }
   }
 
-  // A few real sample files so the portfolio shows uploads out of the box.
   const samples = [
     ['c1', 'baseline-metrics.csv', 'Metric,Before pilot\nBuyers replying after quote (%),35\nQuote turnaround (hours),26\nRepeat orders per month,41\n'],
     ['s_mid', 'midpoint-dropoff-analysis.txt', 'Mid-point check-in\n\nWhatsApp enquiry drop-off: 65% of buyers stop replying after a price is asked for.\nMain cause: quotes sent as slow PDF files.\nNext: catalogue with bundle prices for the top 2 product lines.\n']
   ];
   samples.forEach(([item, name, body], i) => {
     const data = Buffer.from(body, 'utf8');
-    add("INSERT INTO files (student_id, item_id, user_id, name, size, stored, at, data) VALUES (?, ?, ?, ?, ?, '', ?, ?)",
+    add("INSERT INTO files (student_id, item_id, user_id, name, size, stored, mime_verified, storage_provider, at, data) VALUES (?, ?, ?, ?, ?, '', 1, 'db', ?, ?)",
       firstStudent.id, item, firstStudent.userId, name, data.length, daysAgo(20 - i * 12), data);
   });
+
+  // Seed one welcome notification for the first student and faculty mentor.
+  add('INSERT INTO notifications (user_id, student_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?, ?)',
+    firstStudent.userId, firstStudent.id, 'info', 'Framework audit complete', 'Dr. Kavya Menon completed your Week 7 framework audit. Check Feedback for next steps.', daysAgo(6));
+  add('INSERT INTO notifications (user_id, student_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?, ?)',
+    facultyIds.kavya, 6, 'warn', 'Marks differ on Vikram Jain', 'Owner marks are more than 20 percentage points above faculty marks. Review before locking.', daysAgo(2));
 
   add('INSERT INTO settings (key, value) VALUES (?, ?)', 'current_week', '8');
   return st;
 }
 
 // ---------------------------------------------------------------- adapters
-// Both expose the same async API: get, all, run, exec, batch.
 const clean = (args) => args.map(v => (v === undefined ? null : v));
 
 function localAdapter() {
@@ -357,14 +474,12 @@ function localAdapter() {
         d.exec('ROLLBACK');
         throw e;
       }
-    }
+    },
+    async close() { d.close(); }
   };
 }
 
 function tursoAdapter(url, authToken) {
-  // The web client talks to Turso over HTTPS and needs no native code, which suits Vercel.
-  // A file: URL (used only for local testing of this adapter) needs the full Node client.
-  // Written as two literal requires so Vercel's bundler sees and includes the library.
   const { createClient } = url.startsWith('file:') ? require('@libsql/client') : require('@libsql/client/web');
   const c = createClient({ url, authToken });
   const rows = (r) => r.rows.map(row => Object.fromEntries(r.columns.map((col, i) => [col, row[i]])));
@@ -377,7 +492,8 @@ function tursoAdapter(url, authToken) {
       return { lastInsertRowid: Number(r.lastInsertRowid ?? 0), changes: r.rowsAffected };
     },
     async exec(sql) { await c.executeMultiple(sql); },
-    async batch(stmts) { await c.batch(stmts.map(([sql, a]) => ({ sql, args: clean(a) })), 'write'); }
+    async batch(stmts) { await c.batch(stmts.map(([sql, a]) => ({ sql, args: clean(a) })), 'write'); },
+    async close() { c.close?.(); }
   };
 }
 
@@ -385,7 +501,127 @@ async function columns(db, table) {
   return (await db.all(`PRAGMA table_info(${table})`)).map(c => c.name);
 }
 
-async function openDb({ reset = false } = {}) {
+async function addColumnIfMissing(db, table, col, def) {
+  if (!(await columns(db, table)).includes(col)) {
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def};`);
+  }
+}
+
+// SQLite cannot alter CHECK constraints in-place cleanly without table rebuild.
+// Rebuild `users` only when upgrading an older v0.3 DB that lacked the 'admin' role.
+async function ensureUsersSupportsAdmin(db) {
+  const row = await db.get("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'");
+  if (!row || !row.sql || row.sql.includes("'admin'")) return;
+  await db.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    await db.exec(`
+      CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL CHECK (role IN ('student','faculty','owner','admin')),
+        title TEXT,
+        password_hash TEXT,
+        active INTEGER NOT NULL DEFAULT 1,
+        must_change_password INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT
+      );
+      INSERT INTO users_new (id, name, email, role, title) SELECT id, name, email, role, title FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_new RENAME TO users;
+    `);
+  } finally {
+    await db.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+const MIGRATIONS = [
+  {
+    version: 1,
+    name: 'legacy_audience_and_file_blob',
+    async up(db) {
+      await addColumnIfMissing(db, 'activity', 'audience', "TEXT NOT NULL DEFAULT 'all'");
+      await db.exec(`UPDATE activity SET audience = CASE (SELECT role FROM users WHERE id = activity.user_id)
+               WHEN 'owner' THEN 'faculty_owner' ELSE 'faculty' END
+             WHERE audience = 'all' AND (text LIKE 'Scored %' OR text LIKE 'Rated %')
+               AND (SELECT role FROM users WHERE id = activity.user_id) <> 'student';`);
+      await addColumnIfMissing(db, 'files', 'data', 'BLOB');
+    }
+  },
+  {
+    version: 2,
+    name: 'full_system_auth_admin_consent_dossier',
+    async up(db) {
+      await ensureUsersSupportsAdmin(db);
+      await addColumnIfMissing(db, 'users', 'password_hash', 'TEXT');
+      await addColumnIfMissing(db, 'users', 'active', 'INTEGER NOT NULL DEFAULT 1');
+      await addColumnIfMissing(db, 'users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
+      await addColumnIfMissing(db, 'users', 'created_at', 'TEXT');
+
+      await addColumnIfMissing(db, 'sessions', 'expires_at', 'TEXT');
+
+      await addColumnIfMissing(db, 'students', 'cohort_id', 'INTEGER REFERENCES cohorts(id)');
+      await addColumnIfMissing(db, 'students', 'consent_at', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'consent_by', 'INTEGER REFERENCES users(id)');
+      await addColumnIfMissing(db, 'students', 'consent_note', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'nda_accepted', 'INTEGER NOT NULL DEFAULT 0');
+      await addColumnIfMissing(db, 'students', 'due_overrides', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'reflection', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'video_url', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'context_url', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'handover_decision', 'TEXT');
+      await addColumnIfMissing(db, 'students', 'archived', 'INTEGER NOT NULL DEFAULT 0');
+
+      await addColumnIfMissing(db, 'files', 'mime_verified', 'INTEGER NOT NULL DEFAULT 1');
+      await addColumnIfMissing(db, 'files', 'storage_provider', "TEXT NOT NULL DEFAULT 'db'");
+      await addColumnIfMissing(db, 'files', 'external_url', 'TEXT');
+
+      // Backfill cohort records and default demo password for upgraded existing databases.
+      const existingUsers = await db.get('SELECT COUNT(*) AS n FROM users');
+      if (existingUsers.n > 0) {
+        const missingPw = await db.all('SELECT id FROM users WHERE password_hash IS NULL');
+        if (missingPw.length) {
+          const pwHash = hashPassword(DEMO_PASSWORD);
+          const nowIso = new Date().toISOString();
+          for (const u of missingPw) {
+            await db.run('UPDATE users SET password_hash = ?, created_at = COALESCE(created_at, ?) WHERE id = ?', pwHash, nowIso, u.id);
+          }
+        }
+        const adminExists = await db.get("SELECT id FROM users WHERE role = 'admin' LIMIT 1");
+        if (!adminExists) {
+          const pwHash = hashPassword(DEMO_PASSWORD);
+          await db.run(
+            "INSERT OR IGNORE INTO users (name, email, role, title, password_hash, active, must_change_password, created_at) VALUES (?, ?, 'admin', ?, ?, 1, 0, ?)",
+            'Dr. Meenakshi Nair', 'hod.bba@faculty.example.edu', 'Head of Department · BBA', pwHash, new Date().toISOString()
+          );
+        }
+        const cohortCount = await db.get('SELECT COUNT(*) AS n FROM cohorts');
+        if (cohortCount.n === 0) {
+          const startDate = dateOffsetDays(-49);
+          const endDate = dateOffsetDays(49);
+          const nowIso = new Date().toISOString();
+          await db.run('INSERT OR IGNORE INTO cohorts (id, name, academic_year, start_date, end_date, archived, created_at) VALUES (1, ?, ?, ?, ?, 0, ?)',
+            'BBA 2023–26 · Sec A', '2026–27', startDate, endDate, nowIso);
+          await db.run('INSERT OR IGNORE INTO cohorts (id, name, academic_year, start_date, end_date, archived, created_at) VALUES (2, ?, ?, ?, ?, 0, ?)',
+            'BBA 2023–26 · Sec B', '2026–27', startDate, endDate, nowIso);
+        }
+        await db.run("UPDATE students SET cohort_id = CASE WHEN batch LIKE '%Sec B%' THEN 2 ELSE 1 END WHERE cohort_id IS NULL");
+      }
+    }
+  }
+];
+
+async function runMigrations(db) {
+  const applied = new Set((await db.all('SELECT version FROM schema_migrations')).map(r => r.version));
+  for (const m of MIGRATIONS) {
+    if (applied.has(m.version)) continue;
+    await m.up(db);
+    await db.run('INSERT OR IGNORE INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+      m.version, m.name, new Date().toISOString());
+  }
+}
+
+async function openDb({ reset = false, seed = true } = {}) {
   const url = process.env.TURSO_DATABASE_URL;
   const db = url ? tursoAdapter(url, process.env.TURSO_AUTH_TOKEN) : localAdapter();
 
@@ -395,34 +631,30 @@ async function openDb({ reset = false } = {}) {
   }
   await db.exec(SCHEMA);
 
-  // Older databases: add the audience column, and hide existing mark/rating entries from students and owners.
-  if (!(await columns(db, 'activity')).includes('audience')) {
-    await db.exec(`ALTER TABLE activity ADD COLUMN audience TEXT NOT NULL DEFAULT 'all';
-      UPDATE activity SET audience = CASE (SELECT role FROM users WHERE id = activity.user_id)
-               WHEN 'owner' THEN 'faculty_owner' ELSE 'faculty' END
-             WHERE (text LIKE 'Scored %' OR text LIKE 'Rated %')
-               AND (SELECT role FROM users WHERE id = activity.user_id) <> 'student';`);
-  }
-  // Older databases: files gain a data column (earlier files stay on disk and are still served).
-  if (!(await columns(db, 'files')).includes('data')) {
-    await db.exec('ALTER TABLE files ADD COLUMN data BLOB;');
-  }
-
-  if ((await db.get('SELECT COUNT(*) AS n FROM users')).n === 0) {
+  const allowSeed = seed && process.env.DISABLE_AUTO_SEED !== 'true';
+  if (allowSeed && (await db.get('SELECT COUNT(*) AS n FROM users')).n === 0) {
     try {
       await db.batch(seedStatements());
     } catch (e) {
-      // Another server instance seeded at the same moment: fine, as long as the data is there now.
       if ((await db.get('SELECT COUNT(*) AS n FROM users')).n === 0) throw e;
     }
   }
-  // Once per database: turn earlier mentor / family notes into to-dos for the student.
+
+  await runMigrations(db);
+
+  // One-time backfill of earlier mentor/family notes into to-dos.
   if ((await db.run("INSERT OR IGNORE INTO settings (key, value) VALUES ('todos_v1', '1')")).changes === 1) {
     await db.run(`INSERT INTO todos (student_id, source, text, by_user, at)
       SELECT student_id, 'ms:' || key, TRIM(note), by_user, at FROM milestone_status
       WHERE key IN ('f_scope', 'f_audit', 'o_pilot') AND note IS NOT NULL AND LENGTH(TRIM(note)) > 12`);
   }
+
   return db;
 }
 
-module.exports = { openDb, DB_FILE, UPLOAD_DIR };
+async function schemaVersion(db) {
+  const r = await db.get('SELECT MAX(version) AS v FROM schema_migrations');
+  return Number(r?.v || 0);
+}
+
+module.exports = { openDb, schemaVersion, DB_FILE, UPLOAD_DIR, DEMO_PASSWORD };

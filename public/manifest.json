@@ -1,0 +1,16 @@
+{
+  "name": "Family Business Project · JAIN",
+  "short_name": "FamilyBiz",
+  "description": "Tri-Stakeholder Family Business Adaptive Assignment portal for students, faculty mentors, business owners, and program admins.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a2457",
+  "theme_color": "#0a2457",
+  "icons": [
+    {
+      "src": "/brand/jain-logo.png",
+      "sizes": "161x40",
+      "type": "image/png"
+    }
+  ]
+}

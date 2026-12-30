@@ -131,4 +131,10 @@ const milestones = [
 
 const TOTAL_WEEKS = 14;
 
-module.exports = { tiers, domains, competencies, rubric, bands, checklist, milestones, TOTAL_WEEKS };
+const handoverDecisions = [
+  { id: 'scale', label: 'Scale / Grow it', desc: 'Roll it out more widely in the business.' },
+  { id: 'tweak', label: 'Tweak / Change it', desc: 'Keep testing with specific adjustments.' },
+  { id: 'kill', label: 'Stop / Kill it', desc: 'Park it and document what was learned.' }
+];
+
+module.exports = { tiers, domains, competencies, rubric, bands, checklist, milestones, TOTAL_WEEKS, handoverDecisions };
