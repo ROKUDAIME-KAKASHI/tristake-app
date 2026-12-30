@@ -47,10 +47,12 @@ CREATE TABLE IF NOT EXISTS cohorts (
 
 CREATE TABLE IF NOT EXISTS students (
   id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
   faculty_id INTEGER NOT NULL REFERENCES users(id),
-  owner_id INTEGER NOT NULL REFERENCES users(id),
+  owner_id INTEGER REFERENCES users(id),
   cohort_id INTEGER REFERENCES cohorts(id),
+  track TEXT NOT NULL DEFAULT 'family_business' CHECK (track IN ('family_business','standard')),
+  opt_in_at TEXT,
   owner_relation TEXT,
   roll_no TEXT,
   batch TEXT,
@@ -60,11 +62,15 @@ CREATE TABLE IF NOT EXISTS students (
   tier INTEGER CHECK (tier IN (1,2,3)),
   project_title TEXT,
   problem TEXT,
+  problem_fingerprint TEXT,
   grade_state TEXT NOT NULL DEFAULT 'open' CHECK (grade_state IN ('open','locked','released')),
   consent_at TEXT,
   consent_by INTEGER REFERENCES users(id),
   consent_note TEXT,
   nda_accepted INTEGER NOT NULL DEFAULT 0,
+  owner_validation_status TEXT CHECK (owner_validation_status IN ('validated','partial','needs_work')),
+  owner_validation_note TEXT,
+  owner_validated_at TEXT,
   due_overrides TEXT,
   reflection TEXT,
   video_url TEXT,
@@ -606,6 +612,91 @@ const MIGRATIONS = [
             'BBA 2023–26 · Sec B', '2026–27', startDate, endDate, nowIso);
         }
         await db.run("UPDATE students SET cohort_id = CASE WHEN batch LIKE '%Sec B%' THEN 2 ELSE 1 END WHERE cohort_id IS NULL");
+      }
+    }
+  },
+  {
+    version: 3,
+    name: 'policy_owner_validation_optin_multiproject',
+    async up(db) {
+      const row = await db.get("SELECT sql FROM sqlite_master WHERE type='table' AND name='students'");
+      const needsRebuild = row && row.sql && (/\buser_id\b[^,]*\bUNIQUE\b/i.test(row.sql) || /\bowner_id\b[^,]*\bNOT\s+NULL\b/i.test(row.sql));
+      if (needsRebuild) {
+        await db.exec('PRAGMA foreign_keys = OFF;');
+        try {
+          await db.exec(`
+            CREATE TABLE students_v3 (
+              id INTEGER PRIMARY KEY,
+              user_id INTEGER NOT NULL REFERENCES users(id),
+              faculty_id INTEGER NOT NULL REFERENCES users(id),
+              owner_id INTEGER REFERENCES users(id),
+              cohort_id INTEGER REFERENCES cohorts(id),
+              track TEXT NOT NULL DEFAULT 'family_business' CHECK (track IN ('family_business','standard')),
+              opt_in_at TEXT,
+              owner_relation TEXT,
+              roll_no TEXT,
+              batch TEXT,
+              business_name TEXT,
+              business_sector TEXT,
+              domain TEXT,
+              tier INTEGER CHECK (tier IN (1,2,3)),
+              project_title TEXT,
+              problem TEXT,
+              problem_fingerprint TEXT,
+              grade_state TEXT NOT NULL DEFAULT 'open' CHECK (grade_state IN ('open','locked','released')),
+              consent_at TEXT,
+              consent_by INTEGER REFERENCES users(id),
+              consent_note TEXT,
+              nda_accepted INTEGER NOT NULL DEFAULT 0,
+              owner_validation_status TEXT CHECK (owner_validation_status IN ('validated','partial','needs_work')),
+              owner_validation_note TEXT,
+              owner_validated_at TEXT,
+              due_overrides TEXT,
+              reflection TEXT,
+              video_url TEXT,
+              context_url TEXT,
+              handover_decision TEXT,
+              archived INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO students_v3 (
+              id, user_id, faculty_id, owner_id, cohort_id, owner_relation, roll_no, batch,
+              business_name, business_sector, domain, tier, project_title, problem, grade_state,
+              consent_at, consent_by, consent_note, nda_accepted, due_overrides,
+              reflection, video_url, context_url, handover_decision, archived
+            ) SELECT
+              id, user_id, faculty_id, owner_id, cohort_id, owner_relation, roll_no, batch,
+              business_name, business_sector, domain, tier, project_title, problem, grade_state,
+              consent_at, consent_by, consent_note, nda_accepted, due_overrides,
+              reflection, video_url, context_url, handover_decision, archived
+            FROM students;
+            DROP TABLE students;
+            ALTER TABLE students_v3 RENAME TO students;
+          `);
+        } finally {
+          await db.exec('PRAGMA foreign_keys = ON;');
+        }
+      } else {
+        await addColumnIfMissing(db, 'students', 'track', "TEXT NOT NULL DEFAULT 'family_business'");
+        await addColumnIfMissing(db, 'students', 'opt_in_at', 'TEXT');
+        await addColumnIfMissing(db, 'students', 'problem_fingerprint', 'TEXT');
+        await addColumnIfMissing(db, 'students', 'owner_validation_status', 'TEXT');
+        await addColumnIfMissing(db, 'students', 'owner_validation_note', 'TEXT');
+        await addColumnIfMissing(db, 'students', 'owner_validated_at', 'TEXT');
+      }
+      await db.exec('CREATE INDEX IF NOT EXISTS idx_students_user_problem ON students(user_id, problem_fingerprint);');
+      // Backfill normalized problem fingerprints & sample owner validation states.
+      const rows = await db.all('SELECT id, project_title, grade_state, owner_validation_status FROM students');
+      for (const r of rows) {
+        if (r.project_title) {
+          const fp = String(r.project_title).trim().toLowerCase().replace(/\s+/g, ' ');
+          await db.run('UPDATE students SET problem_fingerprint = ? WHERE id = ? AND problem_fingerprint IS NULL', fp, r.id);
+        }
+        if (r.id === 8 && !r.owner_validation_status) {
+          await db.run("UPDATE students SET owner_validation_status = 'validated', owner_validation_note = 'Verified waiting time fell from 3.4 to 1.9 hours.', owner_validated_at = ? WHERE id = 8", daysAgo(2));
+        }
+        if (r.id === 6 && !r.owner_validation_status) {
+          await db.run("UPDATE students SET owner_validation_status = 'validated', owner_validation_note = 'Good customer response on weekend vouchers.', owner_validated_at = ? WHERE id = 6", daysAgo(3));
+        }
       }
     }
   }

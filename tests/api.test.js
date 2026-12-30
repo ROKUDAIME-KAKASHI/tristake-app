@@ -68,7 +68,7 @@ test('health endpoint & security headers', async () => {
   assert.equal(h.status, 200);
   assert.equal(h.json.status, 'ok');
   assert.equal(h.json.db, 'local');
-  assert.equal(h.json.schemaVersion, 2);
+  assert.equal(h.json.schemaVersion, 3);
   assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(h.headers.get('x-frame-options'), 'DENY');
   assert.ok(h.headers.get('content-security-policy'));
@@ -134,10 +134,27 @@ test('RBAC isolation across student, owner, faculty, admin', async () => {
   assert.equal(r1.score, null);
   assert.equal(ownerView.json.totals.faculty, null);
 
-  // Faculty sees the >20% mismatch flag on Vikram Jain
+  // Owner cannot directly award rubric marks (faculty awards all 100 marks)
+  const ownerScore = await req('PUT', '/api/students/6/rubric', { cookie: prakash, body: { criterionId: 'r3', score: 15 } });
+  assert.equal(ownerScore.status, 403);
+
+  // Owner validates learning outcomes; mismatch alert fires if faculty gives very low score vs validated
+  const valOk = await req('POST', '/api/students/6/validate-outcomes', {
+    cookie: prakash,
+    body: { status: 'needs_work', note: 'Pilot needs stronger repeat tracking.' }
+  });
+  assert.equal(valOk.status, 200);
+  assert.equal(valOk.json.student.ownerValidation.status, 'needs_work');
+
+  // Faculty scores all 5 criteria (high score = 90) and sees advisory alignment flag vs owner's "needs_work"
+  for (const [criterionId, score] of [['r1', 27], ['r2', 23], ['r3', 14], ['r4', 13], ['r5', 13]]) {
+    const sr = await req('PUT', '/api/students/6/rubric', { cookie: kavya, body: { criterionId, score } });
+    assert.equal(sr.status, 200);
+  }
   const facView = await req('GET', '/api/students/6', { cookie: kavya });
   assert.equal(facView.status, 200);
-  assert.ok(facView.json.flag, 'Expected mismatch flag for Vikram Jain');
+  assert.equal(facView.json.totals.total, 90);
+  assert.ok(facView.json.flag, 'Expected alignment flag when owner says needs_work and faculty gives 90/100');
 
   // Student cannot lock grades or score rubric
   const badLock = await req('POST', '/api/students/2/grade/lock', { cookie: rohan });
@@ -336,4 +353,40 @@ test('production DEMO_MODE=false disables passwordless demo endpoints', async ()
   } finally {
     process.env.DEMO_MODE = prev;
   }
+});
+
+test('multi-problem per student, unique problem title, and optional standard track', async () => {
+  const ananya = await loginAs('ananya.reddy@students.example.edu');
+  const rohan = await loginAs('rohan.agarwal@students.example.edu');
+
+  // Student opts into a second project on the standard (non-family) track
+  const p2 = await req('POST', '/api/students/self-opt-in', {
+    cookie: ananya,
+    body: {
+      track: 'standard',
+      project_title: 'Optimizing reorder points for festival stock',
+      problem: 'Public MSME retail dataset shows recurring stock-outs.',
+      domain: 'Operations',
+      tier: 1
+    }
+  });
+  assert.equal(p2.status, 200);
+  assert.equal(p2.json.student.track, 'standard');
+  assert.equal(p2.json.student.owner, null);
+  assert.equal(p2.json.milestones.find(m => m.key === 'o_access').status, 'skipped');
+
+  // Duplicate problem title for the SAME student must be rejected (409)
+  const dupSame = await req('POST', '/api/students/self-opt-in', {
+    cookie: ananya,
+    body: { track: 'standard', project_title: '  optimizing   reorder points for festival stock  ' }
+  });
+  assert.equal(dupSame.status, 409);
+
+  // Another student using the same title triggers duplicatePeers warning for review
+  const dupOther = await req('POST', '/api/students/self-opt-in', {
+    cookie: rohan,
+    body: { track: 'standard', project_title: 'Optimizing reorder points for festival stock' }
+  });
+  assert.equal(dupOther.status, 200);
+  assert.ok(dupOther.json.duplicatePeers.length >= 1, 'Expected duplicatePeers warning across students');
 });

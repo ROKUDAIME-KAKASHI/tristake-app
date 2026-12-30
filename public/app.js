@@ -286,6 +286,7 @@ async function render() {
 function after() {
   window.__meId = S.me?.id || null;
   window.__sid = S.detail?.student?.id || null;
+  window.__config = S.config;
   window.__refreshProject = async () => {
     if (!S.detail?.student?.id) return;
     S.detail = await api('GET', `/api/students/${S.detail.student.id}`);
@@ -2445,9 +2446,14 @@ function lSkills(d) {
 }
 function chatWho(d) {
   const s = d.student, r = S.me.role;
-  if (r === 'student') return { to: 'your mentor and family member', note: `Your mentor (${s.faculty.name}) and family member (${s.owner.name}) both read this chat.` };
-  const other = r === 'faculty' ? `${s.owner.name} (family member)` : `${s.faculty.name} (mentor)`;
-  return { to: `${s.name.split(' ')[0]} and ${r === 'faculty' ? 'the family member' : 'the mentor'}`, note: `${s.name} and ${other} both read this chat.` };
+  const ownName = s.owner?.name;
+  if (r === 'student') {
+    return ownName
+      ? { to: 'your mentor and family member', note: `Your mentor (${s.faculty.name}) and family member (${ownName}) both read this chat.` }
+      : { to: 'your faculty mentor', note: `Your faculty mentor (${s.faculty.name}) reads this chat.` };
+  }
+  const other = r === 'faculty' || r === 'admin' ? (ownName ? `${ownName} (family member)` : null) : `${s.faculty.name} (mentor)`;
+  return { to: `${s.name.split(' ')[0]}${other ? (r === 'owner' ? ' and the mentor' : ' and the family member') : ''}`, note: `${s.name}${other ? ` and ${other}` : ''} read this chat.` };
 }
 function lChat(d) {
   const msgs = d.comments.map(c => {
@@ -2462,11 +2468,13 @@ function lMarks(d) {
   const s = d.student, t = d.totals;
   if (s.grade_state !== 'released') {
     return `<div class="lcard center">${ICON.lock.replace('<svg', '<svg width="34" height="34"')}<h3>Your marks are not out yet</h3>
-      <p>In week 14 your mentor gives up to <b>70 marks</b> and your family member up to <b>30</b>. You will see every mark here once your mentor releases them.</p></div>
+      <p>In week 14 your faculty mentor awards up to <b>100 marks</b> across all five criteria${s.owner ? ' (informed by advisory learning-outcome validation from your business owner)' : ''}. You will see every mark here once released.</p></div>
+      ${window.renderOutcomeValidationCard?.(d, S.config) || ''}
       <div class="lcard"><h3>Your starting skills</h3><p class="lsub">${d.can.editBaseline ? 'Rate yourself from 1 to 5. Be honest: this is your starting point, not a mark.' : 'Your week 1 self-ratings.'}</p>${lSkills(d)}</div>`;
   }
   return `<div class="lcard center"><span class="lbig">${t.total}<small>/100</small></span>${t.band ? `<span class="lchip good">${esc(t.band.label)}</span>` : ''}</div>
-    <div class="lcard"><h3>Your marks</h3><ul class="lmarks">${S.config.rubric.map(def => { const r = d.rubric.find(x => x.id === def.id); return `<li><span>${esc(def.title)}<small>${def.owner === 'owner' ? 'Family member' : 'Mentor'}</small></span><b>${r.score ?? '—'}<small>/${def.max}</small></b></li>`; }).join('')}</ul></div>`;
+    ${window.renderOutcomeValidationCard?.(d, S.config) || ''}
+    <div class="lcard"><h3>Your marks</h3><ul class="lmarks">${S.config.rubric.map(def => { const r = d.rubric.find(x => x.id === def.id); return `<li><span>${esc(def.title)}<small>Faculty mentor</small></span><b>${r.score ?? '—'}<small>/${def.max}</small></b></li>`; }).join('')}</ul></div>`;
 }
 
 // ----- helpers shared by the four designs
@@ -2567,7 +2575,7 @@ function jPortal(d, tab) {
     const state = cur ? stageState(cur, d) : 'done';
     const ticked = d.checklist.items.filter(i => i.done).length, items = d.checklist.items.length;
     const recent = d.comments.slice(-3).reverse();
-    main = `${todoBanner(d)}${window.renderConsentBlock?.(d) || ''}<div class="jgreet"><span class="jkick">${esc(s.business_name)}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div>
+    main = `${todoBanner(d)}${window.renderDuplicateBanner?.(d) || ''}${window.renderConsentBlock?.(d) || ''}<div class="jgreet" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><span class="jkick">${esc(s.business_name || (s.track === 'standard' ? 'Standard track' : ''))}</span><h1>Good ${partOfDay()}, ${esc(firstName())}</h1><p>${esc(s.project_title || 'Your project does not have a title yet')}</p></div><button type="button" class="lb sm" data-fs-newproj="1">+ New problem</button></div>
       <div class="jstats">
         <div class="jstat"><span>${JI.path}</span><b data-count="${done}">${done}</b><small>of 4 steps done</small><i class="jbar"><i style="--w:${done / 4 * 100}%"></i></i></div>
         <div class="jstat"><span>${ICON.check}</span><b data-count="${ticked}">${ticked}</b><small>of ${items} proof items ticked</small><i class="jbar"><i style="--w:${ticked / items * 100}%"></i></i></div>
@@ -2583,8 +2591,8 @@ function jPortal(d, tab) {
         </div>
         <aside class="jcol">
           <section class="lcard"><h3>Your team</h3><ul class="jteam">
-            <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · gives 70 marks</small></span></li>
-            <li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>Family member · gives 30 marks</small></span></li></ul></section>
+            <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · 100 marks</small></span></li>
+            ${s.owner ? `<li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>Business owner · validates learning outcomes</small></span></li>` : ''}</ul></section>
           <section class="lcard"><h3>Latest messages</h3>${recent.length ? `<ul class="jmini">${recent.map(c => `<li>${avatar(c.name, c.role)}<span><b>${esc(c.name === S.me.name ? 'You' : c.name)}</b><small>${esc(c.text)}</small></span></li>`).join('')}</ul>` : '<p class="lempty">No messages yet.</p>'}
             <a class="jlink" href="#/s/${id}/chat">Open messages ${ICON.arrow}</a></section>
         </aside>
@@ -2592,7 +2600,8 @@ function jPortal(d, tab) {
   }
   return `<div class="lite jn portal">
     <aside class="jside"><div class="jside-top">${JLOGO_W}${SIDECOL()}</div><div class="jside-hist">${NAVBTNS('jhist jhist-s')}${BELL('jx jbell-s')}</div><p class="jside-t">Family Business Project</p>
-      <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}</nav>
+      <nav>${nav.map(([k, l, ic, n]) => `<a href="#/s/${id}/${k}" class="${t === k ? 'on' : ''}" title="${l}">${ic}<span>${l}</span>${n ? `<b>${n}</b>` : ''}</a>`).join('')}
+        ${S.students.length > 1 ? `<a href="#/students" title="All my problems">${ICON.project}<span>My problems (${S.students.length})</span></a>` : ''}</nav>
       <div class="jside-me">${avatar(S.me.name, 'student')}<span><b>${esc(S.me.name)}</b><small>Student · week ${w} of ${W}</small></span><button class="jx" data-act="acct" aria-haspopup="menu" title="Your account" aria-label="Your account">${SI.user}</button></div>
     </aside>
     <main class="jmain jan">${main}</main></div>`;
@@ -2763,8 +2772,8 @@ const JOBS = {
     what: 'Score three criteria (70 marks) and rate skills. Then lock and release the grade.',
     how: ['Score the three criteria on the Marks tab.', 'Rate the student’s skills from 1 to 5.', 'Lock the grade once the family member has scored, then release it.'] },
   o_verify: { n: 4, title: 'Give your marks', short: 'give marks',
-    what: 'Score two criteria (30 marks) and confirm what the project did for the business.',
-    how: ['Score the two criteria on the Marks tab.', 'Rate the student’s skills from 1 to 5.', 'Confirm the result, e.g. “orders up from 35% to 41%”.'] }
+    what: 'Validate student learning outcomes (advisory feedback; faculty awards all 100 marks).',
+    how: ['Choose Validated, Partially validated, or Needs work on the Marks tab.', 'Rate practical skills from 1 to 5.', 'Add a short note explaining what changed in the business.'] }
 };
 const STUDENT_DOES = { s_pitch: 'send the project idea', s_mid: 'submit the mid-point evidence', s_defence: 'present to the panel' };
 const myJobKeys = () => Object.keys(JOBS).filter(k => milestone(k).role === (S.me.role === 'admin' ? 'faculty' : S.me.role));
@@ -2822,8 +2831,7 @@ function jobForm(key, d) {
   if (state === 'later') return `<div class="lwait">${ICON.lock}<div><b>Not open yet.</b><span>${esc(blockedBy(key, d))}</span></div></div>`;
   if (key === 'f_grade') return `<p class="lsub">${d.totals.complete ? 'All five scores are in. Check them, then lock and release.' : 'Score your three criteria on the Marks tab. You can lock once the family member has scored too.'}</p><a class="lb primary" href="#/s/${id}/marks">${ICON.arrow}Open marks</a>`;
   if (key === 'o_verify') {
-    const scored = d.rubric.filter(r => S.config.rubric.find(c => c.id === r.id).owner === 'owner').every(r => r.score !== null);
-    if (!scored) return `<p class="lsub">First give your two scores (30 marks). Then come back to confirm the result.</p><a class="lb primary" href="#/s/${id}/marks">${ICON.arrow}Give my marks</a>`;
+    if (!d.student.ownerValidation?.status) return `<p class="lsub">First select your learning-outcome validation on the Marks tab (advisory feedback only; faculty awards all 100 marks).</p><a class="lb primary" href="#/s/${id}/marks">${ICON.arrow}Validate learning outcomes</a>`;
   }
   const ph = {
     f_scope: 'Comment for the student (needed if you send it back)', o_access: 'Which records may the student use? Any spending limit?',
@@ -2862,20 +2870,21 @@ function sMarks(d) {
   }).join('');
   const sum = isFacLike
     ? `<div class="lcard lsum"><span class="lbig">${t.total ?? 0}<small>/100</small></span>${t.band ? `<span class="lchip good">${esc(t.band.label)}</span>` : `<span class="lchip">${t.complete ? 'Complete' : 'Not all scored yet'}</span>`}
-        <ul class="lsplit"><li><b>${t.faculty ?? 0}</b><small>Mentor · of 70</small></li><li><b>${t.owner ?? 0}</b><small>Family member · of 30</small></li></ul>
-        ${d.flag ? `<div class="lwait warn">${ICON.warn}<div><b>Scores differ</b><span>${esc(d.flag)}</span></div></div>` : ''}</div>`
-    : `<div class="lcard lsum"><span class="lbig">${t.owner ?? 0}<small>/30</small></span><p class="lsub">Your marks. The mentor gives the other 70. ${s.grade_state === 'released' ? 'The final grade is out.' : 'You will see the final total once the mentor releases it.'}</p></div>`;
+        <ul class="lsplit"><li><b>${t.faculty ?? 0}</b><small>Faculty · of 100</small></li><li><b>${esc(s.ownerValidation?.status || (s.track === 'standard' ? 'N/A' : 'Pending'))}</b><small>Owner validation</small></li></ul>
+        ${d.flag ? `<div class="lwait warn">${ICON.warn}<div><b>Alignment check</b><span>${esc(d.flag)}</span></div></div>` : ''}</div>`
+    : `<div class="lcard lsum"><span class="lbig">${esc(s.ownerValidation?.status ? s.ownerValidation.status.replace('_', ' ') : 'Pending')}</span><p class="lsub">Advisory learning-outcome validation only. Faculty mentor awards all 100 marks.</p></div>`;
   let flow = '';
   if (isFacLike) {
     const st = s.grade_state;
     flow = `<div class="lcard"><h3>Final grade</h3><ol class="lsteps3"><li class="on">Scoring</li><li class="${st !== 'open' ? 'on' : ''}">Locked</li><li class="${st === 'released' ? 'on' : ''}">Released</li></ol>
-      ${st === 'open' ? `<p class="lsub">${t.complete ? 'All five scores are in. Locking freezes marks and ratings.' : 'You can lock once all five criteria, including the family member’s two, are scored.'}</p><button class="lb primary" data-act="grade" data-ga="lock" ${can.lock ? '' : 'aria-disabled="true"'}>${ICON.lock}Lock the grade</button>` : ''}
-      ${st === 'locked' ? `<p class="lsub">Locked. ${esc(sFirst(s))} and the family member cannot see the total yet.</p><div class="lbtns"><button class="lb primary" data-act="grade" data-ga="release">${ICON.eye}Release to student</button><button class="lb" data-act="grade" data-ga="unlock">${ICON.unlock}Unlock</button></div>` : ''}
-      ${st === 'released' ? `<div class="lwait ok">${ICON.check}<div><b>Released.</b><span>${esc(sFirst(s))} and the family member can see every mark.</span></div></div>` : ''}</div>`;
+      ${st === 'open' ? `<p class="lsub">${t.complete ? 'All five scores are in. Locking freezes marks and ratings.' : 'Score all five criteria (100 marks) before locking.'}</p><button class="lb primary" data-act="grade" data-ga="lock" ${can.lock ? '' : 'aria-disabled="true"'}>${ICON.lock}Lock the grade</button>` : ''}
+      ${st === 'locked' ? `<p class="lsub">Locked. ${esc(sFirst(s))} cannot see the total yet.</p><div class="lbtns"><button class="lb primary" data-act="grade" data-ga="release">${ICON.eye}Release to student</button><button class="lb" data-act="grade" data-ga="unlock">${ICON.unlock}Unlock</button></div>` : ''}
+      ${st === 'released' ? `<div class="lwait ok">${ICON.check}<div><b>Released.</b><span>${esc(sFirst(s))} can see every mark.</span></div></div>` : ''}</div>`;
   }
   const open = s.grade_state === 'open';
   return `<div class="lmarksg"><div class="jcol">
-      <div class="lcard"><h3>Marks</h3><p class="lsub">${open ? `Drag to score your ${isFacLike ? 'three criteria (70 marks)' : 'two criteria (30 marks)'}. Each score saves when you let go.` : 'Marks are locked.'}</p><ul class="lcrits">${crits}</ul></div>
+      ${window.renderOutcomeValidationCard?.(d, S.config) || ''}
+      ${isFacLike || s.grade_state === 'released' ? `<div class="lcard"><h3>Rubric Marks (100 · Faculty)</h3><p class="lsub">${open && isFacLike ? 'Drag to score all five criteria (100 marks). Each score saves when you let go.' : 'Final rubric scores awarded by faculty.'}</p><ul class="lcrits">${crits}</ul></div>` : ''}
       <div class="lcard"><h3>Skills now</h3><p class="lsub">${editR ? 'Rate each skill from 1 to 5 as it is now, at the end of the project.' : 'Your ratings.'}</p><div class="lskills">${skills}</div></div>
     </div><div class="jcol">${sum}${flow}</div></div>`;
 }
@@ -2911,7 +2920,7 @@ const stuCard = (s) => `<a class="jstu" href="#/s/${s.id}/overview">${avatar(s.n
   <span class="jstu-p">${esc(s.project_title || 'No project title yet')}</span>
   <span class="jstu-f">${sDots(s)}<small>${s.milestonesDone}/${s.milestonesTotal} touchpoints · ${s.checklistPct}% proof</small></span></a>`;
 const greet = () => `Good ${partOfDay()}, ${esc(shortName())}`;
-const roleWord = () => S.me.role === 'admin' ? 'Program admin' : S.me.role === 'faculty' ? 'Faculty mentor' : 'Family member';
+const roleWord = () => S.me.role === 'admin' ? 'Program admin' : S.me.role === 'faculty' ? 'Faculty mentor' : S.me.role === 'student' ? 'Student' : 'Family member';
 
 function sTop() {
   return `<header class="jtop">${JLOGO}<span class="jdiv"></span>${NAVBTNS('jhist jhist-l')}<span class="jtitle"><b>Family Business Project</b><small>${roleWord()} · BBA Tri-Stakeholder assignment</small></span>
@@ -2996,6 +3005,7 @@ function sPortalHome() {
         const done = all.filter(s => st.ms.every(k => s.ms[k] === 'done')).length;
         return `<li><span><b>Step ${st.n} · ${esc(st.title)}</b><small>Week ${st.week}</small></span><span class="jk">${done}/${all.length}</span></li>`;
       }).join('')}</ul></section>
+      ${S.me.role === 'student' ? `<section class="lcard"><h3>Add another problem</h3><p class="lsub">Each student–problem statement must be unique. Family business track is optional.</p><button type="button" class="lb primary" data-fs-newproj="1">+ New problem</button></section>` : ''}
       ${(fac || S.me.role === 'admin') ? `${window.renderFacultyWeekControl?.(S.config) || ''}<section class="lcard"><h3>Export</h3><p class="lsub">Download every student’s progress and marks as a spreadsheet.</p><button class="lb" data-act="export">${ICON.download}Download CSV</button></section>` : ''}
     </aside></div>`;
   return `<div class="lite jn portal">${sSide(null)}<main class="jmain jan">${main}</main></div>`;
@@ -3023,9 +3033,9 @@ function sPortal(d, tab) {
       </div><aside class="jcol">
         <section class="lcard"><h3>Your jobs</h3><ul class="jkey">${keys.map(k => { const st = jobState(k, d); return `<li><span><b>${esc(JOBS[k].title)}</b><small>Week ${milestone(k).week}</small></span><span class="lchip ${stateTone(st)}">${st === 'later' ? 'Later' : st === 'done' ? 'Done' : st === 'overdue' ? 'Overdue' : 'Now'}</span></li>`; }).join('')}</ul></section>
         <section class="lcard"><h3>The team</h3><ul class="jteam">
-          <li>${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>Student · ${esc(s.batch)}</small></span></li>
-          <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · 70 marks</small></span></li>
-          <li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>${esc(s.owner.relation || 'Family member')} · 30 marks</small></span></li></ul></section>
+          <li>${avatar(s.name, 'student')}<span><b>${esc(s.name)}</b><small>Student · ${esc(s.batch || '')}</small></span></li>
+          <li>${avatar(s.faculty.name, 'faculty')}<span><b>${esc(s.faculty.name)}</b><small>Faculty mentor · 100 marks</small></span></li>
+          ${s.owner ? `<li>${avatar(s.owner.name, 'owner')}<span><b>${esc(s.owner.name)}</b><small>${esc(s.owner.relation || 'Business owner')} · validates learning outcomes</small></span></li>` : ''}</ul></section>
       </aside></div>`;
   }
   return `<div class="lite jn portal">${sSide(d, t)}<main class="jmain jan">${main}</main></div>`;

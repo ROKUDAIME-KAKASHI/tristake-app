@@ -270,6 +270,11 @@ async function requireAdmin(req) {
   return u;
 }
 
+function fingerprint(title) {
+  const s = String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return s || null;
+}
+
 async function loadStudent(id) {
   const s = await db.get(`SELECT s.*, su.name AS name, su.email AS email,
                  fu.name AS faculty_name, fu.email AS faculty_email,
@@ -279,7 +284,7 @@ async function loadStudent(id) {
                FROM students s
                JOIN users su ON su.id = s.user_id
                JOIN users fu ON fu.id = s.faculty_id
-               JOIN users ou ON ou.id = s.owner_id
+               LEFT JOIN users ou ON ou.id = s.owner_id
                LEFT JOIN cohorts c ON c.id = s.cohort_id
                LEFT JOIN users cu ON cu.id = s.consent_by
                WHERE s.id = ?`, id);
@@ -326,11 +331,17 @@ async function milestoneView(s) {
   ]);
   const done = Object.fromEntries(rows.map(r => [r.key, r]));
   const overrides = parseJsonSafe(s.due_overrides, {});
+  const isStandard = s.track === 'standard' || !s.owner_id;
   return F.milestones.map(m => {
     const d = done[m.key];
     const ext = overrides[m.key] || null;
     const dueWeek = ext?.week ? Number(ext.week) : m.week;
-    const ready = (PREREQ[m.key] || []).every(k => done[k]);
+    // Standard (non-family-business) track skips owner-only touchpoints automatically.
+    if (isStandard && m.role === 'owner') {
+      return { key: m.key, status: 'skipped', ready: false, dueWeek, extended: null, note: 'Not required for standard track', at: null, by: null };
+    }
+    const prereqs = (PREREQ[m.key] || []).filter(k => !(isStandard && F.milestones.find(x => x.key === k)?.role === 'owner'));
+    const ready = prereqs.every(k => done[k]);
     let status = 'upcoming';
     if (d) status = 'done';
     else if (ready && dueWeek < week) status = 'overdue';
@@ -349,23 +360,41 @@ async function rubricScores(sid) {
   return Object.fromEntries(rows.map(r => [r.criterion_id, r.score]));
 }
 
+// Faculty awards all 100 marks. Business owners only provide learning-outcome validation.
 function totals(scores) {
-  const sum = (owner) => F.rubric.filter(r => r.owner === owner).reduce((a, r) => a + (scores[r.id] ?? 0), 0);
-  const scored = (owner) => F.rubric.filter(r => r.owner === owner).every(r => scores[r.id] !== undefined && scores[r.id] !== null);
-  const faculty = sum('faculty');
-  const owner = sum('owner');
-  const total = faculty + owner;
-  const complete = scored('faculty') && scored('owner');
-  return { faculty, owner, total, facultyComplete: scored('faculty'), ownerComplete: scored('owner'), complete, band: complete ? bandFor(total) : null };
+  const faculty = F.rubric.reduce((a, r) => a + (scores[r.id] ?? 0), 0);
+  const facultyComplete = F.rubric.every(r => scores[r.id] !== undefined && scores[r.id] !== null);
+  return {
+    faculty,
+    owner: null,
+    total: faculty,
+    facultyComplete,
+    ownerComplete: false,
+    complete: facultyComplete,
+    band: facultyComplete ? bandFor(faculty) : null
+  };
 }
 
-function mismatch(t) {
-  if (!t.facultyComplete || !t.ownerComplete) return null;
-  const diff = t.owner / 30 - t.faculty / 70;
-  if (Math.abs(diff) < 0.2) return null;
-  return diff > 0
-    ? `Owner marks (${t.owner}/30) are much higher than faculty marks (${t.faculty}/70). Review before locking.`
-    : `Owner marks (${t.owner}/30) are much lower than faculty marks (${t.faculty}/70). Review before locking.`;
+// Advisory alignment check between owner's qualitative validation and faculty's grade.
+function mismatch(t, s) {
+  if (!t.facultyComplete || !s?.owner_validation_status) return null;
+  if (s.owner_validation_status === 'needs_work' && t.total >= 80) {
+    return `Owner marked learning outcomes as "Needs work", while faculty grade is ${t.total}/100. Review before locking.`;
+  }
+  if (s.owner_validation_status === 'validated' && t.total < 50) {
+    return `Owner marked learning outcomes as "Validated", while faculty grade is ${t.total}/100. Review before locking.`;
+  }
+  return null;
+}
+
+async function cohortDuplicateTitles(s) {
+  if (!s.problem_fingerprint) return [];
+  const rows = await db.all(
+    `SELECT st.id, u.name FROM students st JOIN users u ON u.id = st.user_id
+     WHERE st.problem_fingerprint = ? AND st.user_id <> ? AND st.archived = 0`,
+    s.problem_fingerprint, s.user_id
+  );
+  return rows;
 }
 
 async function checklistView(sid) {
@@ -404,16 +433,18 @@ async function summary(s, role) {
   const mine = ms.filter(m => F.milestones.find(x => x.key === m.key).role === eff && (m.status === 'open' || m.status === 'overdue'));
   const showGrade = eff === 'faculty' || s.grade_state === 'released';
   return {
-    id: s.id, name: s.name, roll_no: s.roll_no, batch: s.batch,
+    id: s.id, user_id: s.user_id, name: s.name, roll_no: s.roll_no, batch: s.batch,
     cohort_id: s.cohort_id, cohort_name: s.cohort_name,
+    track: s.track || 'family_business',
     business_name: s.business_name, business_sector: s.business_sector,
     domain: s.domain, tier: s.tier, project_title: s.project_title,
     faculty_id: s.faculty_id, faculty_name: s.faculty_name,
     owner_id: s.owner_id, owner_name: s.owner_name, owner_relation: s.owner_relation,
+    ownerValidationStatus: s.owner_validation_status || null,
     grade_state: s.grade_state, archived: !!s.archived,
     consentAccepted: !!s.nda_accepted,
     ms: Object.fromEntries(ms.map(m => [m.key, m.status])),
-    milestonesDone: ms.filter(m => m.status === 'done').length,
+    milestonesDone: ms.filter(m => m.status === 'done' || m.status === 'skipped').length,
     milestonesTotal: ms.length,
     nudgedAt: (await db.get('SELECT MAX(at) AS at FROM nudges WHERE student_id = ?', s.id)).at,
     todosOpen: (await db.get('SELECT COUNT(*) AS n FROM todos WHERE student_id = ? AND done_at IS NULL', s.id)).n,
@@ -426,9 +457,9 @@ async function summary(s, role) {
     anyScored: Object.values(scores).some(v => v !== null),
     gradeComplete: showGrade ? t.complete : null,
     facultyScore: eff === 'faculty' ? t.faculty : null,
-    ownerScore: eff !== 'student' || s.grade_state === 'released' ? t.owner : null,
+    ownerScore: null,
     band: showGrade && t.band ? t.band : null,
-    flag: eff === 'faculty' ? mismatch(t) : null
+    flag: eff === 'faculty' ? mismatch(t, s) : null
   };
 }
 
@@ -483,17 +514,21 @@ async function detail(user, s, role) {
   const msDone = Object.fromEntries(ms.map(m => [m.key, m.status === 'done']));
 
   const rubric = F.rubric.map(r => {
-    const visible = eff === 'faculty' || released || (eff === 'owner' && r.owner === 'owner');
+    const visible = eff === 'faculty' || released;
     return { id: r.id, visible, score: visible ? (scores[r.id] ?? null) : null };
   });
+  const duplicatePeers = eff === 'faculty' || role === 'student' ? await cohortDuplicateTitles(s) : [];
+  const isFamilyTrack = (s.track || 'family_business') === 'family_business' && !!s.owner_id;
 
   return {
     viewerRole: role,
     currentWeek: week,
+    duplicatePeers,
     student: {
-      id: s.id, name: s.name, email: s.email, roll_no: s.roll_no, batch: s.batch,
+      id: s.id, user_id: s.user_id, name: s.name, email: s.email, roll_no: s.roll_no, batch: s.batch,
       cohort_id: s.cohort_id, cohort_name: s.cohort_name,
       cohort_start_date: s.cohort_start_date, cohort_end_date: s.cohort_end_date,
+      track: s.track || 'family_business', opt_in_at: s.opt_in_at,
       business_name: s.business_name, business_sector: s.business_sector,
       domain: s.domain, tier: s.tier, project_title: s.project_title, problem: s.problem,
       grade_state: s.grade_state, archived: !!s.archived,
@@ -503,6 +538,11 @@ async function detail(user, s, role) {
         by: s.consent_by_name,
         note: s.consent_note
       },
+      ownerValidation: {
+        status: s.owner_validation_status || null,
+        note: s.owner_validation_note || '',
+        at: s.owner_validated_at || null
+      },
       dossier: {
         reflection: s.reflection || '',
         video_url: s.video_url || '',
@@ -511,7 +551,7 @@ async function detail(user, s, role) {
         handover_decision: s.handover_decision || ''
       },
       faculty: { id: s.faculty_id, name: s.faculty_name, email: s.faculty_email },
-      owner: { id: s.owner_id, name: s.owner_name, email: s.owner_email, relation: s.owner_relation }
+      owner: s.owner_id ? { id: s.owner_id, name: s.owner_name, email: s.owner_email, relation: s.owner_relation } : null
     },
     milestones: ms,
     proposalHistory: versions,
@@ -520,12 +560,12 @@ async function detail(user, s, role) {
     rubric,
     totals: {
       faculty: eff === 'faculty' || released ? t.faculty : null,
-      owner: eff !== 'student' || released ? t.owner : null,
+      owner: null,
       total: eff === 'faculty' || released ? t.total : null,
       band: (eff === 'faculty' || released) && t.band ? t.band : null,
       complete: t.complete
     },
-    flag: eff === 'faculty' ? mismatch(t) : null,
+    flag: eff === 'faculty' ? mismatch(t, s) : null,
     checklist,
     files: files.map(f => ({ ...f, canDelete: f.user_id === user.id && open })),
     comments,
@@ -539,13 +579,14 @@ async function detail(user, s, role) {
       addTodo: eff !== 'student' && open,
       editProposal: eff === 'student' && !msDone.f_scope,
       editDossier: eff === 'student' && open,
-      signConsent: eff === 'owner',
+      signConsent: eff === 'owner' && isFamilyTrack,
+      validateOutcomes: eff === 'owner' && isFamilyTrack && open,
       grantExtension: eff === 'faculty' && open,
       editBaseline: eff === 'student' && open,
       editFacultyRatings: eff === 'faculty' && open,
-      editOwnerRatings: eff === 'owner' && open,
+      editOwnerRatings: eff === 'owner' && isFamilyTrack && open,
       scoreFaculty: eff === 'faculty' && open,
-      scoreOwner: eff === 'owner' && open,
+      scoreOwner: false,
       editChecklist: eff === 'student' && open,
       upload: open,
       lock: eff === 'faculty' && open && t.complete,
@@ -602,6 +643,7 @@ route('GET', '/api/config', async () => ({
   demoMode: isDemoMode(),
   emailConfigured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
   tiers: F.tiers, domains: F.domains, competencies: F.competencies, rubric: F.rubric,
+  outcomeValidation: F.outcomeValidation,
   bands: F.bands, checklist: F.checklist, milestones: F.milestones,
   handoverDecisions: F.handoverDecisions,
   totalWeeks: F.TOTAL_WEEKS,
@@ -814,23 +856,23 @@ async function computeAnalytics(rows) {
     }
     if (hasOverdue) totalOverdueStudents++;
     const t = totals(scores);
-    if (mismatch(t)) totalFlagged++;
+    if (mismatch(t, s)) totalFlagged++;
     if (t.complete && t.band) byBand[t.band.label]++;
 
     const fKey = String(s.faculty_id);
     if (!byFaculty[fKey]) {
       byFaculty[fKey] = {
         id: s.faculty_id, name: s.faculty_name, students: 0, released: 0, overdue: 0, flagged: 0,
-        facPctSum: 0, facPctN: 0, ownPctSum: 0, ownPctN: 0
+        facPctSum: 0, facPctN: 0, valCount: 0, valOk: 0
       };
     }
     const f = byFaculty[fKey];
     f.students++;
     if (s.grade_state === 'released') f.released++;
     if (hasOverdue) f.overdue++;
-    if (mismatch(t)) f.flagged++;
-    if (t.facultyComplete) { f.facPctSum += (t.faculty / 70) * 100; f.facPctN++; }
-    if (t.ownerComplete) { f.ownPctSum += (t.owner / 30) * 100; f.ownPctN++; }
+    if (mismatch(t, s)) f.flagged++;
+    if (t.facultyComplete) { f.facPctSum += t.total; f.facPctN++; }
+    if (s.owner_validation_status) { f.valCount++; if (s.owner_validation_status === 'validated') f.valOk++; }
   }
 
   return {
@@ -847,7 +889,7 @@ async function computeAnalytics(rows) {
       id: f.id, name: f.name, students: f.students, released: f.released,
       overdue: f.overdue, flagged: f.flagged,
       avgFacultyPct: f.facPctN ? Math.round(f.facPctSum / f.facPctN) : null,
-      avgOwnerPct: f.ownPctN ? Math.round(f.ownPctSum / f.ownPctN) : null
+      avgOwnerPct: f.valCount ? Math.round((f.valOk / f.valCount) * 100) : null
     }))
   };
 }
@@ -877,10 +919,71 @@ route('PUT', '/api/students/:id/proposal', async ({ req, params }) => {
   if (domain && !F.domains.some(d => d.domain === domain)) fail(400, 'Unknown domain');
   const tier = b.tier ? Number(b.tier) : null;
   if (tier !== null && ![1, 2, 3].includes(tier)) fail(400, 'Tier must be 1, 2 or 3');
-  await db.run('UPDATE students SET project_title = ?, problem = ?, domain = ?, tier = ? WHERE id = ?', title, problem, domain, tier, s.id);
+  const fp = fingerprint(title);
+  if (fp) {
+    const dup = await db.get(
+      'SELECT id FROM students WHERE user_id = ? AND problem_fingerprint = ? AND id <> ? AND archived = 0',
+      s.user_id, fp, s.id
+    );
+    if (dup) fail(409, 'You already have another project with this exact problem title. Each student–problem statement must be unique.');
+  }
+  await db.run('UPDATE students SET project_title = ?, problem = ?, domain = ?, tier = ?, problem_fingerprint = ? WHERE id = ?',
+    title, problem, domain, tier, fp, s.id);
   await db.run('INSERT INTO proposal_versions (student_id, user_id, project_title, problem, domain, tier, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     s.id, user.id, title, problem, domain, tier, now());
   await log(s.id, user.id, 'Updated the project proposal');
+  return detail(user, await loadStudent(s.id), role);
+});
+
+// Student creates an additional problem statement / project (opt-in family_business or standard track).
+route('POST', '/api/students/self-opt-in', async ({ req }) => {
+  const user = await requireUser(req);
+  if (user.role !== 'student') fail(403, 'Only students can start a new project');
+  const b = await readJson(req);
+  const track = b.track === 'standard' ? 'standard' : 'family_business';
+  const title = text(b.project_title, 160, 'Problem title');
+  const problem = text(b.problem, 1500, 'Problem statement');
+  const biz = text(b.business_name, 120, 'Business / case name');
+  const domain = b.domain && F.domains.some(d => d.domain === b.domain) ? b.domain : null;
+  const tier = [1, 2, 3].includes(Number(b.tier)) ? Number(b.tier) : 1;
+  if (!title) fail(400, 'Enter a unique problem title for this project');
+  const fp = fingerprint(title);
+  if (await db.get('SELECT id FROM students WHERE user_id = ? AND problem_fingerprint = ? AND archived = 0', user.id, fp)) {
+    fail(409, 'You already have a project with this exact problem title. Choose a unique problem statement.');
+  }
+  const existing = await db.get('SELECT faculty_id, owner_id, owner_relation, cohort_id, roll_no, batch, business_name, business_sector FROM students WHERE user_id = ? ORDER BY id LIMIT 1', user.id);
+  if (!existing) fail(400, 'Ask your program admin to assign a faculty mentor first.');
+  const ownerId = track === 'family_business' ? existing.owner_id : null;
+  const r = await db.run(`INSERT INTO students
+    (user_id, faculty_id, owner_id, cohort_id, track, opt_in_at, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, project_title, problem, problem_fingerprint, grade_state, archived)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0)`,
+  user.id, existing.faculty_id, ownerId, existing.cohort_id, track, now(),
+  track === 'family_business' ? existing.owner_relation : null,
+  existing.roll_no, existing.batch,
+  biz || (track === 'family_business' ? existing.business_name : 'Standard / alternate case study'),
+  existing.business_sector, domain, tier, title, problem, fp);
+  await db.run('INSERT INTO proposal_versions (student_id, user_id, project_title, problem, domain, tier, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    r.lastInsertRowid, user.id, title, problem, domain, tier, now());
+  await log(r.lastInsertRowid, user.id, `Started new ${track === 'standard' ? 'standard-track' : 'family-business'} problem: ${title}`);
+  return detail(user, await loadStudent(r.lastInsertRowid), 'student');
+});
+
+// Business Owner: validate learning outcomes (advisory feedback only; NOT direct marks).
+route('POST', '/api/students/:id/validate-outcomes', async ({ req, params }) => {
+  const user = await requireUser(req);
+  const { s, role } = await accessStudent(user, params.id);
+  if (role !== 'owner') fail(403, 'Only the business owner can validate learning outcomes');
+  if (s.grade_state !== 'open') fail(409, 'The project is locked');
+  const b = await readJson(req);
+  const status = String(b.status || '');
+  if (!F.outcomeValidation.some(o => o.id === status)) fail(400, 'Choose Validated, Partially validated, or Needs work');
+  const note = text(b.note, 1000, 'Validation note') || '';
+  await db.run('UPDATE students SET owner_validation_status = ?, owner_validation_note = ?, owner_validated_at = ? WHERE id = ?',
+    status, note, now(), s.id);
+  const label = F.outcomeValidation.find(o => o.id === status).label;
+  await log(s.id, user.id, `Validated learning outcomes: ${label}`, 'faculty_owner');
+  await notify(db, { userId: s.faculty_id, studentId: s.id, kind: status === 'needs_work' ? 'warn' : 'ok',
+    title: `Outcome validation: ${label} (${s.name})`, body: note || 'Owner submitted learning-outcome validation.', email: s.faculty_email });
   return detail(user, await loadStudent(s.id), role);
 });
 
@@ -976,8 +1079,7 @@ route('POST', '/api/students/:id/milestones/:key', async ({ req, params }) => {
   }
   if (m.key === 'o_access' && !note) fail(400, 'Please describe what data the student may use and any budget');
   if (m.key === 'o_verify') {
-    const t = totals(await rubricScores(s.id));
-    if (!t.ownerComplete) fail(400, 'Score both owner criteria before verifying');
+    if (!s.owner_validation_status) fail(400, 'Select your learning-outcome validation status before completing');
   }
   await db.run('INSERT INTO milestone_status (student_id, key, note, by_user, at) VALUES (?, ?, ?, ?, ?)', s.id, m.key, note, user.id, now());
   if (TODO_FROM.includes(m.key) && note && note.length > 12) await addTodo(s.id, user.id, 'ms:' + m.key, note);
@@ -986,7 +1088,7 @@ route('POST', '/api/students/:id/milestones/:key', async ({ req, params }) => {
   // Notify the relevant stakeholders.
   if (role === 'student') {
     await notify(db, { userId: s.faculty_id, studentId: s.id, kind: 'info', title: `${s.name}: ${m.title}`, body: note || '', email: s.faculty_email });
-    if (m.key === 's_pitch') {
+    if (m.key === 's_pitch' && s.owner_id) {
       await notify(db, { userId: s.owner_id, studentId: s.id, kind: 'info', title: `Action needed: Data access for ${s.name}`, body: `${s.name} submitted their project pitch. Please sign consent & data access.`, email: s.owner_email });
     }
   } else {
@@ -1039,13 +1141,13 @@ route('PUT', '/api/students/:id/rubric', async ({ req, params }) => {
   const c = F.rubric.find(r => r.id === b.criterionId);
   if (!c) fail(400, 'Unknown criterion');
   const eff = effectiveRole(role);
-  if (eff === 'student' || c.owner !== eff) fail(403, `This criterion is scored by the ${c.owner === 'owner' ? 'business owner' : 'faculty'}`);
+  if (eff !== 'faculty') fail(403, 'Faculty awards all 100 marks. Business owners provide learning-outcome validation instead.');
   if (s.grade_state !== 'open') fail(409, 'The grade is locked');
   const v = b.score === null ? null : Number(b.score);
   if (v !== null && (!Number.isInteger(v) || v < 0 || v > c.max)) fail(400, `Score must be a whole number from 0 to ${c.max}`);
   await db.run(`INSERT INTO rubric_scores (student_id, criterion_id, score) VALUES (?, ?, ?)
      ON CONFLICT(student_id, criterion_id) DO UPDATE SET score = excluded.score`, s.id, c.id, v);
-  await log(s.id, user.id, `Scored “${c.title}”: ${v === null ? 'cleared' : `${v}/${c.max}`}`, eff === 'owner' ? 'faculty_owner' : 'faculty');
+  await log(s.id, user.id, `Scored “${c.title}”: ${v === null ? 'cleared' : `${v}/${c.max}`}`, 'faculty');
   return detail(user, await loadStudent(s.id), role);
 });
 
@@ -1452,25 +1554,34 @@ route('POST', '/api/admin/users/:id/magic-link', async ({ req, params }) => {
 route('POST', '/api/admin/students', async ({ req }) => {
   await requireAdmin(req);
   const b = await readJson(req);
-  const userId = Number(b.user_id), facultyId = Number(b.faculty_id), ownerId = Number(b.owner_id);
+  const userId = Number(b.user_id), facultyId = Number(b.faculty_id);
+  const track = b.track === 'standard' ? 'standard' : 'family_business';
+  const ownerId = b.owner_id ? Number(b.owner_id) : null;
   const stu = await db.get("SELECT id, role FROM users WHERE id = ? AND role = 'student'", userId);
   const fac = await db.get("SELECT id, role FROM users WHERE id = ? AND role = 'faculty'", facultyId);
-  const own = await db.get("SELECT id, role FROM users WHERE id = ? AND role = 'owner'", ownerId);
-  if (!stu || !fac || !own) fail(400, 'Select valid student, faculty mentor, and business owner accounts');
-  if (await db.get('SELECT id FROM students WHERE user_id = ?', userId)) fail(409, 'This student already has a project');
+  const own = ownerId ? await db.get("SELECT id, role FROM users WHERE id = ? AND role = 'owner'", ownerId) : null;
+  if (!stu || !fac || (track === 'family_business' && !own)) {
+    fail(400, track === 'standard' ? 'Select valid student and faculty mentor accounts' : 'Select valid student, faculty mentor, and business owner accounts');
+  }
+  const title = text(b.project_title, 160, 'Project title');
+  const fp = fingerprint(title);
+  if (fp && await db.get('SELECT id FROM students WHERE user_id = ? AND problem_fingerprint = ? AND archived = 0', userId, fp)) {
+    fail(409, 'This student already has a project with the exact same problem title.');
+  }
   const cohortId = b.cohort_id ? Number(b.cohort_id) : null;
   const cohort = cohortId ? await db.get('SELECT name FROM cohorts WHERE id = ?', cohortId) : null;
   const r = await db.run(`INSERT INTO students
-    (user_id, faculty_id, owner_id, cohort_id, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, grade_state, archived)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0)`,
-  userId, facultyId, ownerId, cohortId,
+    (user_id, faculty_id, owner_id, cohort_id, track, opt_in_at, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, project_title, problem_fingerprint, grade_state, archived)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0)`,
+  userId, facultyId, track === 'standard' ? null : ownerId, cohortId, track, now(),
   text(b.owner_relation, 60, 'Owner relation'),
   text(b.roll_no, 40, 'Roll number'),
   text(b.batch, 80, 'Batch') || cohort?.name || null,
   text(b.business_name, 120, 'Business name'),
   text(b.business_sector, 120, 'Business sector'),
   b.domain && F.domains.some(d => d.domain === b.domain) ? b.domain : null,
-  [1, 2, 3].includes(Number(b.tier)) ? Number(b.tier) : null);
+  [1, 2, 3].includes(Number(b.tier)) ? Number(b.tier) : null,
+  title, fp);
   return { student: await loadStudent(r.lastInsertRowid) };
 });
 
@@ -1518,7 +1629,10 @@ route('POST', '/api/admin/import-csv', async ({ req }) => {
       const fEmail = getCol(r, 'faculty_email').toLowerCase();
       const oName = getCol(r, 'owner_name');
       const oEmail = getCol(r, 'owner_email').toLowerCase();
-      if (!sName || !sEmail || !fEmail || !oName || !oEmail) {
+      const track = getCol(r, 'track') === 'standard' ? 'standard' : 'family_business';
+      const projTitle = getCol(r, 'project_title') || null;
+      const fp = fingerprint(projTitle);
+      if (!sName || !sEmail || !fEmail || (track === 'family_business' && (!oName || !oEmail))) {
         errors.push({ row: i + 1, error: 'Missing required name/email columns' });
         continue;
       }
@@ -1536,20 +1650,29 @@ route('POST', '/api/admin/import-csv', async ({ req }) => {
           sName, sEmail, 'student', getCol(r, 'roll_no') || 'Student', A.hashPassword(stuTempPw), now());
         sUserId = res.lastInsertRowid;
       }
-      if (await db.get('SELECT id FROM students WHERE user_id = ?', sUserId)) {
-        skipped.push({ row: i + 1, email: sEmail, reason: 'Project already exists' });
+      // Allow multiple problems per student if each student–problem statement is unique.
+      if (fp) {
+        if (await db.get('SELECT id FROM students WHERE user_id = ? AND problem_fingerprint = ?', sUserId, fp)) {
+          skipped.push({ row: i + 1, email: sEmail, reason: 'Duplicate student–problem statement' });
+          continue;
+        }
+      } else if (await db.get('SELECT id FROM students WHERE user_id = ? AND problem_fingerprint IS NULL', sUserId)) {
+        skipped.push({ row: i + 1, email: sEmail, reason: 'Project already exists (add project_title for multiple)' });
         continue;
       }
-      const existingOwner = await db.get('SELECT id FROM users WHERE LOWER(email) = ?', oEmail);
-      let oUserId = existingOwner?.id;
+      let oUserId = null;
       let ownTempPw = null;
-      if (!oUserId) {
-        ownTempPw = A.generateTempPassword();
-        const biz = getCol(r, 'business_name');
-        const rel = getCol(r, 'owner_relation') || 'Family member';
-        const res = await db.run('INSERT INTO users (name, email, role, title, password_hash, active, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)',
-          oName, oEmail, 'owner', `${rel}${biz ? ' · ' + biz : ''}`, A.hashPassword(ownTempPw), now());
-        oUserId = res.lastInsertRowid;
+      if (track === 'family_business') {
+        const existingOwner = await db.get('SELECT id FROM users WHERE LOWER(email) = ?', oEmail);
+        oUserId = existingOwner?.id;
+        if (!oUserId) {
+          ownTempPw = A.generateTempPassword();
+          const biz = getCol(r, 'business_name');
+          const rel = getCol(r, 'owner_relation') || 'Family member';
+          const res = await db.run('INSERT INTO users (name, email, role, title, password_hash, active, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, 1, 1, ?)',
+            oName, oEmail, 'owner', `${rel}${biz ? ' · ' + biz : ''}`, A.hashPassword(ownTempPw), now());
+          oUserId = res.lastInsertRowid;
+        }
       }
       const batch = getCol(r, 'batch');
       let cohort = batch ? await db.get('SELECT id FROM cohorts WHERE LOWER(name) = LOWER(?)', batch) : null;
@@ -1563,13 +1686,14 @@ route('POST', '/api/admin/import-csv', async ({ req }) => {
       const domainRaw = getCol(r, 'domain');
       const tierRaw = Number(getCol(r, 'tier'));
       await db.run(`INSERT INTO students
-        (user_id, faculty_id, owner_id, cohort_id, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, grade_state, archived)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0)`,
-      sUserId, fac.id, oUserId, cohort?.id || null,
+        (user_id, faculty_id, owner_id, cohort_id, track, opt_in_at, owner_relation, roll_no, batch, business_name, business_sector, domain, tier, project_title, problem_fingerprint, grade_state, archived)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 0)`,
+      sUserId, fac.id, oUserId, cohort?.id || null, track, now(),
       getCol(r, 'owner_relation') || null, getCol(r, 'roll_no') || null, batch || null,
       getCol(r, 'business_name') || null, getCol(r, 'business_sector') || null,
       F.domains.some(d => d.domain === domainRaw) ? domainRaw : null,
-      [1, 2, 3].includes(tierRaw) ? tierRaw : null);
+      [1, 2, 3].includes(tierRaw) ? tierRaw : null,
+      projTitle, fp);
       created.push({ row: i + 1, student: sName, email: sEmail, studentTempPassword: stuTempPw, ownerTempPassword: ownTempPw });
     } catch (e) {
       errors.push({ row: i + 1, error: e.message });
