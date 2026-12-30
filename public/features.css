@@ -16,9 +16,10 @@
 @media (max-width: 720px) { .fs-grid, .fs-grid-3 { grid-template-columns: 1fr; } }
 
 .fs-banner {
-  display: flex; align-items: flex-start; gap: 12px; justify-content: space-between;
+  display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; flex-wrap: wrap;
   padding: 13px 16px; border-radius: 12px; margin-bottom: 16px; border: 1.5px solid #d9e2f2; background: #f6f9ff;
 }
+.fs-banner > button, .fs-banner > a { flex: none; }
 .fs-banner.ok { background: #eef9f2; border-color: #b7e4c7; color: #164e2e; }
 .fs-banner.warn { background: #fff7eb; border-color: #f6cf97; color: #6e3d05; }
 .fs-banner.bad { background: #fdf0ef; border-color: #f3c1bc; color: #7a2118; }
@@ -48,7 +49,8 @@
 .fs-table .mono { font-family: var(--mono); font-size: 12px; }
 
 .fs-chart { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
-.fs-bar-row { display: grid; grid-template-columns: 150px 1fr 44px; align-items: center; gap: 10px; font-size: 13px; }
+.fs-bar-row { display: grid; grid-template-columns: minmax(110px, 165px) 1fr 40px; align-items: center; gap: 10px; font-size: 13px; }
+@media (max-width: 560px) { .fs-bar-row { grid-template-columns: 1fr 36px; gap: 4px 10px; } .fs-bar-row .fs-bar-track { grid-column: 1 / -1; order: 3; } }
 .fs-bar-track { height: 10px; background: #eaf0fa; border-radius: 999px; overflow: hidden; }
 .fs-bar-track i { display: block; height: 100%; border-radius: 999px; background: #0a2457; }
 .fs-bar-track.orange i { background: #f47a10; }

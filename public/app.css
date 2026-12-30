@@ -974,20 +974,24 @@ body.lite-on { background: #f3f6fb; }
 }
 
 /* ---------- Design 2 · Portal */
-.lite.portal { display: grid; grid-template-columns: 260px 1fr; padding-bottom: 0; }
-.jside { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 6px; padding: 24px 14px 16px; color: #fff;
+.lite.portal { display: grid; grid-template-columns: 260px minmax(0, 1fr); padding-bottom: 0; min-height: 100vh; }
+.jside { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 6px; padding: 20px 14px 16px; color: #fff;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.22) transparent;
   background: radial-gradient(300px 260px at 0% 100%, rgba(244, 122, 16, .18), transparent 70%), linear-gradient(180deg, var(--jn), #0d2f6b); }
 .jside .jlogo { height: 40px; margin: 0 8px; }
-.jside-t { margin: 10px 10px 18px; font-size: 11px; color: #9fb3d9; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; }
-.jside nav { display: flex; flex-direction: column; gap: 4px; }
-.jside nav a { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; color: #c9d6ef; text-decoration: none; font-weight: 500;
+.jside-t { margin: 8px 10px 12px; font-size: 11px; color: #9fb3d9; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; flex: none; }
+.jside-top, .jside-hist, .jside-l, .jside-me { flex: none; }
+.jside > nav { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.jside > nav.jside-s { flex: 1 1 auto; min-height: 96px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.jside nav a { position: relative; display: flex; align-items: center; gap: 11px; padding: 10px 14px; border-radius: 12px; color: #d5e0f5; text-decoration: none; font-weight: 500; font-size: 14.5px; flex: none; white-space: nowrap;
   transition: background .2s, color .2s, transform .2s; }
-.jside nav a svg { width: 19px; height: 19px; }
-.jside nav a:hover { background: rgba(255, 255, 255, .07); color: #fff; transform: translateX(3px); }
-.jside nav a.on { background: rgba(255, 255, 255, .13); color: #fff; }
-.jside nav a.on::before { content: ''; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 4px; border-radius: 0 4px 4px 0; background: var(--jo); }
-.jside nav b { margin-left: auto; font-size: 11px; background: rgba(255, 255, 255, .16); border-radius: 99px; padding: 1px 8px; }
-.jside-me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 14px 8px 0; border-top: 1px solid rgba(255, 255, 255, .12); }
+.jside nav a > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.jside nav a svg { width: 19px; height: 19px; flex: none; }
+.jside nav a:hover { background: rgba(255, 255, 255, .1); color: #fff; transform: translateX(2px); }
+.jside nav a.on { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 600; }
+.jside nav a.on::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--jo); }
+.jside nav b { margin-left: auto; font-size: 11px; background: rgba(255, 255, 255, .18); border-radius: 99px; padding: 1px 8px; flex: none; }
+.jside-me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 14px 6px 0; border-top: 1px solid rgba(255, 255, 255, .14); }
 .jside-me > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .jside-me b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jside-me small { color: #9fb3d9; font-size: 12px; }
@@ -1033,10 +1037,10 @@ body.lite-on { background: #f3f6fb; }
 @media (max-width: 1080px) { .jstats { grid-template-columns: repeat(2, 1fr); } .jgrid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   .lite.portal { display: block; }
-  .jside { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 4px; }
-  .jside-t, .jside-me > span, .jside nav a span, .jside nav b { display: none; }
-  .jside nav { flex-direction: row; } .jside nav a { padding: 10px; } .jside nav a.on::before { display: none; }
-  .jside-me { margin: 0 0 0 auto; border: 0; padding: 0; } .jside-me .av { display: none; }
+  .jside { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; gap: 6px; overflow-x: auto; overflow-y: hidden; }
+  .jside-t, .jside-hist, .jside-me > span, .jside nav a span, .jside nav b { display: none; }
+  .jside > nav { flex-direction: row; gap: 2px; flex: none; } .jside nav a { padding: 9px 10px; } .jside nav a.on::before { left: 8px; right: 8px; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .jside-me { margin: 0 0 0 auto; border: 0; padding: 0; flex: none; } .jside-me .av { display: none; }
   .jside .jlogo { height: 28px; margin: 0 4px 0 0; } .jwkc em { display: none; } .jtl { padding-bottom: 0; }
 }
 
@@ -1533,7 +1537,7 @@ body.lite-on .dialog .btn.primary { background: linear-gradient(180deg, #ff9a3c,
   body.side-min .jside-t, body.side-min .jside-l, body.side-min .jside nav a > span:not(.av), body.side-min .jside-me > span:not(.av) { display: none; }
   body.side-min .jside nav a { justify-content: center; padding: 11px 0; }
   body.side-min .jside nav a:hover { transform: none; }
-  body.side-min .jside nav a.on::before { left: -12px; }
+  body.side-min .jside nav a.on::before { left: 0; }
   body.side-min .jside nav b { position: absolute; top: 2px; right: 4px; padding: 0 5px; font-size: 10px; }
   body.side-min .jside nav a.jsub .jdot { position: absolute; top: 4px; right: 10px; }
   body.side-min .jside-s { margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 10px; }

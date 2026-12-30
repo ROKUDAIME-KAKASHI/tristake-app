@@ -963,7 +963,7 @@ route('POST', '/api/students/:id/milestones/:key', async ({ req, params }) => {
   const { s, role } = await accessStudent(user, params.id);
   const m = F.milestones.find(x => x.key === params.key);
   if (!m) fail(404, 'Unknown touchpoint');
-  if (m.role !== role) fail(403, `Only the ${m.role === 'owner' ? 'business owner' : m.role} can complete this`);
+  if (m.role !== effectiveRole(role)) fail(403, `Only the ${m.role === 'owner' ? 'business owner' : m.role} can complete this`);
   if (m.key === 'f_grade') fail(400, 'Final grading is completed by locking the grade');
   const view = (await milestoneView(s)).find(x => x.key === m.key);
   if (view.status === 'done') fail(409, 'Already completed');

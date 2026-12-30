@@ -1,7 +1,7 @@
 // Minimal PWA service worker: caches the static app shell for flaky campus Wi-Fi,
 // while always fetching API calls live from the network.
-const CACHE = 'tristake-shell-v4';
-const SHELL = ['/', '/app.css', '/app.js', '/brand/jain-logo.png', '/brand/jain-logo-white.png', '/manifest.json'];
+const CACHE = 'tristake-shell-v5';
+const SHELL = ['/', '/app.css', '/app.js', '/features.css', '/features.js', '/brand/jain-logo.png', '/brand/jain-logo-white.png', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));
