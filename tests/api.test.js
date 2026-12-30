@@ -68,7 +68,7 @@ test('health endpoint & security headers', async () => {
   assert.equal(h.status, 200);
   assert.equal(h.json.status, 'ok');
   assert.equal(h.json.db, 'local');
-  assert.equal(h.json.schemaVersion, 3);
+  assert.equal(h.json.schemaVersion, 4);
   assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(h.headers.get('x-frame-options'), 'DENY');
   assert.ok(h.headers.get('content-security-policy'));
@@ -389,4 +389,107 @@ test('multi-problem per student, unique problem title, and optional standard tra
   });
   assert.equal(dupOther.status, 200);
   assert.ok(dupOther.json.duplicatePeers.length >= 1, 'Expected duplicatePeers warning across students');
+});
+
+test('security hardening: fixes #1-#10', async () => {
+  // #3: malformed percent-encoding returns 400 (no crash)
+  const badPath = await req('GET', '/%E0%A4%A');
+  assert.equal(badPath.status, 400);
+  const badParam = await req('GET', '/api/students/%E0%A4%A');
+  assert.equal(badParam.status, 400);
+
+  // #7: HSTS on HTTPS proxy + malformed cookie tolerated
+  const hsts = await req('GET', '/api/health', { headers: { 'x-forwarded-proto': 'https', Cookie: 'sid=%E0%A4%A' } });
+  assert.equal(hsts.status, 200);
+  assert.ok(hsts.headers.get('strict-transport-security'));
+
+  // #8: Referer cross-site CSRF blocked when Origin absent
+  const csrfRef = await req('POST', '/api/auth/login', {
+    body: { email: 'ananya.reddy@students.example.edu', password: 'Password123!' },
+    headers: { Referer: 'https://evil.example/phish' }
+  });
+  assert.equal(csrfRef.status, 403);
+
+  // #4: DEMO_MODE defaults to false when unset
+  const prevDemo = process.env.DEMO_MODE;
+  delete process.env.DEMO_MODE;
+  try {
+    const du = await req('GET', '/api/demo-users');
+    assert.equal(du.status, 403);
+    // #1: magic link fails closed when APP_URL is missing in non-demo mode
+    const prevUrl = process.env.APP_URL;
+    delete process.env.APP_URL;
+    try {
+      const ml = await req('POST', '/api/auth/magic-link/request', {
+        body: { email: 'ramesh.reddy@family.example.com' },
+        headers: { Host: 'attacker.example' }
+      });
+      assert.equal(ml.status, 500);
+    } finally {
+      if (prevUrl !== undefined) process.env.APP_URL = prevUrl;
+    }
+  } finally {
+    process.env.DEMO_MODE = prevDemo;
+  }
+
+  // #9 & #10: must_change_password gate + session revocation on password change
+  const admin = await loginAs('hod.bba@faculty.example.edu');
+  const created = await req('POST', '/api/admin/users', {
+    cookie: admin,
+    body: { name: 'Temp User', email: 'temp.user@students.example.edu', role: 'student', title: 'BBA26-999' }
+  });
+  assert.equal(created.status, 200);
+  const tempCookie1 = await loginAs('temp.user@students.example.edu', created.json.tempPassword);
+  const tempCookie2 = await loginAs('temp.user@students.example.edu', created.json.tempPassword);
+  const blocked = await req('GET', '/api/students', { cookie: tempCookie1 });
+  assert.equal(blocked.status, 403);
+  const meOk = await req('GET', '/api/me', { cookie: tempCookie1 });
+  assert.equal(meOk.status, 200);
+  const pwSet = await req('POST', '/api/auth/password', {
+    cookie: tempCookie1,
+    body: { newPassword: 'PermanentPassword9!' }
+  });
+  assert.equal(pwSet.status, 200);
+  assert.ok(pwSet.cookie, 'Expected rotated session cookie');
+  const oldRevoked = await req('GET', '/api/me', { cookie: tempCookie2 });
+  assert.equal(oldRevoked.status, 401, 'Old session must be revoked after password change');
+  const newAllowed = await req('GET', '/api/students', { cookie: pwSet.cookie });
+  assert.equal(newAllowed.status, 200);
+
+  // #6: PUT /api/admin/students/:id rejects non-faculty as mentor
+  const badMentor = await req('PUT', '/api/admin/students/1', {
+    cookie: admin,
+    body: { faculty_id: created.json.user.id }
+  });
+  assert.equal(badMentor.status, 400);
+
+  // #2: CSV formula injection neutralized in audit export
+  const stuCookie = await loginAs('ananya.reddy@students.example.edu');
+  const formulaMsg = await req('PUT', '/api/students/1/checklist', {
+    cookie: stuCookie,
+    body: { itemId: 'c1', done: true, evidence: '=SUM(1,2)' }
+  });
+  assert.equal(formulaMsg.status, 200);
+  // Create a student project with formula-prefixed activity via comment/proposal or directly verify CSV quoting
+  const formulaStu = await req('POST', '/api/students/self-opt-in', {
+    cookie: stuCookie,
+    body: { track: 'standard', project_title: '=CMD|calc', problem: 'test' }
+  });
+  assert.equal(formulaStu.status, 200);
+  const auditCsv = await req('GET', '/api/admin/audit?format=csv', { cookie: admin });
+  assert.equal(auditCsv.status, 200);
+  assert.ok(!auditCsv.text.includes('"=CMD|calc"'));
+
+  // #5: DB-backed failed-login lockout after 8 bad password attempts
+  const lockEmail = 'lock.test@students.example.edu';
+  await req('POST', '/api/admin/users', {
+    cookie: admin,
+    body: { name: 'Lock Test', email: lockEmail, role: 'student', title: 'BBA26-998' }
+  });
+  for (let i = 0; i < 8; i++) {
+    const r = await req('POST', '/api/auth/login', { body: { email: lockEmail, password: 'wrong-password' } });
+    assert.equal(r.status, 401);
+  }
+  const locked = await req('POST', '/api/auth/login', { body: { email: lockEmail, password: 'wrong-password' } });
+  assert.equal(locked.status, 429);
 });

@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT,
   active INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
   created_at TEXT
 );
 
@@ -698,6 +700,14 @@ const MIGRATIONS = [
           await db.run("UPDATE students SET owner_validation_status = 'validated', owner_validation_note = 'Good customer response on weekend vouchers.', owner_validated_at = ? WHERE id = 6", daysAgo(3));
         }
       }
+    }
+  },
+  {
+    version: 4,
+    name: 'db_login_lockout_columns',
+    async up(db) {
+      await addColumnIfMissing(db, 'users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
+      await addColumnIfMissing(db, 'users', 'locked_until', 'TEXT');
     }
   }
 ];

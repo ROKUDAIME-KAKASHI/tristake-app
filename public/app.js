@@ -821,13 +821,18 @@ function renderList() {
 }
 
 function exportCsv() {
-  const rows = [['Name', 'Roll no', 'Business', 'Domain', 'Tier', 'Touchpoints done', 'Portfolio %', 'Faculty /70', 'Owner /30', 'Total /100', 'Grade state', 'Overdue', 'Flag']];
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = [['Name', 'Roll no', 'Business', 'Track', 'Domain', 'Tier', 'Touchpoints done', 'Portfolio %', 'Faculty /100', 'Owner validation', 'Grade state', 'Overdue', 'Flag']];
   for (const s of S.students) {
-    rows.push([s.name, s.roll_no, s.business_name, s.domain || '', s.tier || '', `${s.milestonesDone}/${s.milestonesTotal}`, s.checklistPct, s.facultyScore ?? '', s.ownerScore ?? '', s.gradeComplete ? s.total : '', s.grade_state, s.overdue.length, s.flag ? 'Marks differ' : '']);
+    rows.push([s.name, s.roll_no, s.business_name, s.track || 'family_business', s.domain || '', s.tier || '', `${s.milestonesDone}/${s.milestonesTotal}`, s.checklistPct, s.facultyScore ?? '', s.ownerValidationStatus || '', s.grade_state, s.overdue.length, s.flag ? 'Alignment check' : '']);
   }
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const csv = rows.map(r => r.map(cell).join(',')).join('\r\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `cohort-week${S.config.currentWeek}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
