@@ -1,11 +1,44 @@
-// Persisted in-app notifications + optional Resend email delivery.
-// When RESEND_API_KEY and EMAIL_FROM are set, notifications also send email.
-// Otherwise they still record reliably in the database inbox.
+// Persisted in-app notifications + optional email delivery.
+// Supports either:
+//   1. Google Apps Script Web App (GAS_EMAIL_URL + GAS_EMAIL_SECRET) — free for pilots
+//   2. Resend API (RESEND_API_KEY + EMAIL_FROM) — recommended for full production
+// If neither is configured, notifications still persist reliably in the DB inbox.
 
-async function sendEmail({ to, subject, text }) {
+function isEmailConfigured() {
+  const hasGas = !!(process.env.GAS_EMAIL_URL && process.env.GAS_EMAIL_SECRET);
+  const hasResend = !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  return hasGas || hasResend;
+}
+
+async function sendViaGas({ to, subject, text }) {
+  const url = process.env.GAS_EMAIL_URL;
+  const secret = process.env.GAS_EMAIL_SECRET;
+  if (!url || !secret) return { sent: false, reason: 'gas_not_configured' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'follow',
+      body: JSON.stringify({ secret, to, subject, text })
+    });
+    const raw = await res.text().catch(() => '');
+    let data = {};
+    try { data = JSON.parse(raw); } catch { /* non-JSON response */ }
+    if (!res.ok || data.ok === false) {
+      console.error('GAS email failed:', res.status, data.error || raw.slice(0, 200));
+      return { sent: false, reason: data.error || `http_${res.status}` };
+    }
+    return { sent: true, provider: 'gas' };
+  } catch (e) {
+    console.error('GAS email error:', e.message);
+    return { sent: false, reason: 'network_error' };
+  }
+}
+
+async function sendViaResend({ to, subject, text }) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  if (!key || !from || !to) return { sent: false, reason: 'email_not_configured' };
+  if (!key || !from) return { sent: false, reason: 'resend_not_configured' };
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -17,14 +50,25 @@ async function sendEmail({ to, subject, text }) {
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
-      console.error('Email send failed:', res.status, detail.slice(0, 200));
+      console.error('Resend email failed:', res.status, detail.slice(0, 200));
       return { sent: false, reason: `http_${res.status}` };
     }
-    return { sent: true };
+    return { sent: true, provider: 'resend' };
   } catch (e) {
-    console.error('Email send error:', e.message);
+    console.error('Resend email error:', e.message);
     return { sent: false, reason: 'network_error' };
   }
+}
+
+async function sendEmail({ to, subject, text }) {
+  if (!to || !subject) return { sent: false, reason: 'missing_fields' };
+  if (process.env.GAS_EMAIL_URL && process.env.GAS_EMAIL_SECRET) {
+    return sendViaGas({ to, subject, text: String(text || '') });
+  }
+  if (process.env.RESEND_API_KEY && process.env.EMAIL_FROM) {
+    return sendViaResend({ to, subject, text: String(text || '') });
+  }
+  return { sent: false, reason: 'email_not_configured' };
 }
 
 async function notify(db, { userId, studentId = null, kind = 'info', title, body = '', email = null }) {
@@ -42,4 +86,4 @@ async function notify(db, { userId, studentId = null, kind = 'info', title, body
   return true;
 }
 
-module.exports = { notify, sendEmail };
+module.exports = { notify, sendEmail, isEmailConfigured };

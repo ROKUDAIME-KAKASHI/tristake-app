@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Business Project — Simple Meeting Pack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0a2457;
+    --orange: #f47a10;
+    --orange-soft: #fff4e8;
+    --blue-soft: #f0f5fc;
+    --ink: #13213c;
+    --muted: #526281;
+    --line: #d9e2f2;
+    --bg: #f4f7fc;
+    --ok: #147a46;
+    --ok-bg: #ebf9f1;
+    --warn: #9a5400;
+    --warn-bg: #fff6e6;
+    --card: #ffffff;
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --display: 'Poppins', 'IBM Plex Sans', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.65 var(--sans); }
+  body { background-image: radial-gradient(900px 420px at 100% 0%, rgba(18,54,120,.08), transparent 65%), radial-gradient(700px 380px at 0% 100%, rgba(244,122,16,.07), transparent 65%); }
+
+  .top {
+    background: linear-gradient(120deg, var(--navy) 0%, #0f3575 68%, #1851a8 100%);
+    color: #fff; padding: 26px 24px 0; position: sticky; top: 0; z-index: 20;
+    box-shadow: 0 10px 30px -18px rgba(10,36,87,.7);
+  }
+  .top-in { max-width: 1060px; margin: 0 auto; }
+  .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .eyebrow {
+    display: inline-block; font: 600 11px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase;
+    color: #ffd202; background: rgba(255,210,2,.12); border: 1px solid rgba(255,210,2,.3);
+    padding: 6px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .top h1 { font: 700 clamp(22px, 3vw, 28px)/1.2 var(--display); margin: 0; }
+  .top p.sub { margin: 6px 0 0; color: #c7d6f2; font-size: 14.5px; max-width: 680px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1); color: #fff;
+    padding: 9px 15px; border-radius: 10px; font: 600 13.5px/1 var(--sans); cursor: pointer; transition: .15s;
+  }
+  .btn:hover { background: rgba(255,255,255,.2); }
+  .btn.primary { background: linear-gradient(180deg, #ff9636, var(--orange)); border-color: var(--orange); }
+  .btn.primary:hover { filter: brightness(1.06); }
+
+  .tabs { display: flex; gap: 6px; margin-top: 18px; overflow-x: auto; }
+  .tabs button {
+    border: 0; background: rgba(255,255,255,.08); color: #d6e2f7; padding: 12px 18px;
+    border-radius: 12px 12px 0 0; font: 600 14px/1 var(--sans); cursor: pointer; white-space: nowrap; transition: .15s;
+  }
+  .tabs button:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .tabs button.on { background: var(--bg); color: var(--navy); }
+  .tabs button .num {
+    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    font-size: 11px; margin-right: 7px; background: rgba(255,255,255,.2);
+  }
+  .tabs button.on .num { background: var(--orange); color: #fff; }
+
+  main { max-width: 1060px; margin: 24px auto 64px; padding: 0 20px; }
+  .doc { display: none; flex-direction: column; gap: 18px; }
+  .doc.on { display: flex; animation: fadeUp .25s ease-out; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px;
+    box-shadow: 0 12px 28px -24px rgba(10,36,87,.5);
+  }
+  .doc-head { border-left: 5px solid var(--orange); }
+  .doc-head .kicker { font: 600 11.5px/1 var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--orange); }
+  .doc-head h2 { font: 700 24px/1.25 var(--display); color: var(--navy); margin: 6px 0; }
+  .meta-row { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  .meta-row b { color: var(--ink); }
+
+  h3 { font: 700 17px/1.3 var(--display); color: var(--navy); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h3::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--orange); flex: none; }
+  h4 { font: 600 15px/1.3 var(--sans); color: var(--navy); margin: 14px 0 6px; }
+  p { margin: 0 0 10px; }
+  p:last-child { margin-bottom: 0; }
+  ul { margin: 6px 0 10px; padding-left: 20px; }
+  li { margin: 6px 0; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+  @media (max-width: 860px) { .grid-4, .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 580px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+  .role-box { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: #fcfdff; border-top: 4px solid var(--navy); }
+  .role-box.stu { border-top-color: #1565c0; }
+  .role-box.fac { border-top-color: #0a2457; }
+  .role-box.own { border-top-color: var(--orange); }
+  .role-box.adm { border-top-color: #6b21a8; }
+  .role-box b { display: block; font: 700 15.5px var(--display); color: var(--navy); margin-bottom: 5px; }
+  .role-box small { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+
+  .step-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: #fff; }
+  .step-card b { display: block; font: 700 15px var(--display); color: var(--navy); margin-bottom: 4px; }
+  .step-card p { font-size: 14px; color: var(--muted); margin: 0; }
+
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; background: #eef3fb; color: var(--navy); font: 600 12px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .04em; padding: 11px 12px; border-bottom: 1.5px solid var(--line); white-space: nowrap; }
+  td { padding: 11px 12px; border-bottom: 1px solid #edf2fa; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  tr:hover td { background: #f9fbff; }
+
+  .pill { display: inline-flex; align-items: center; font: 600 11.5px/1 var(--sans); padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.navy { background: var(--navy); color: #fff; }
+  .pill.blue { background: var(--blue-soft); color: #1565c0; }
+  .pill.gray { background: #edf1f7; color: #475569; }
+
+  .opt-list { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+  .opt-list label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .note-in { width: 100%; border: 1px solid #cbd6ea; border-radius: 7px; padding: 7px 9px; font: 13.5px var(--sans); color: var(--ink); background: #fff; }
+  .note-in:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 2px rgba(10,36,87,.12); }
+
+  .diagram-box { background: #fbfdff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+  .diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+  .callout { background: var(--orange-soft); border: 1px solid #f7cfa0; border-left: 4px solid var(--orange); border-radius: 12px; padding: 14px 16px; font-size: 14.5px; }
+  .callout.info { background: var(--blue-soft); border-color: #c7d9f7; border-left-color: #1565c0; }
+  .callout.ok { background: var(--ok-bg); border-color: #b7e4c7; border-left-color: var(--ok); }
+
+  .sig-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 10px; }
+  .sig-box { border: 1px dashed #b9c9e6; border-radius: 12px; padding: 14px; background: #fafcff; }
+  .sig-box small { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .sig-box b { display: block; color: var(--navy); font-size: 15px; margin: 4px 0 18px; }
+  .sig-line { border-top: 1px solid #94a3b8; padding-top: 4px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+  @media print {
+    body { background: #fff !important; font-size: 12px; }
+    .top { position: static; background: var(--navy) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 16px 20px; box-shadow: none; }
+    .actions, .tabs { display: none !important; }
+    main { margin: 14px auto; max-width: none; padding: 0 12px; }
+    .doc { display: flex !important; page-break-after: always; }
+    .doc:last-child { page-break-after: auto; }
+    .card { box-shadow: none; border-color: #cbd5e1; break-inside: avoid; padding: 16px 18px; }
+    .pill, th, .role-box, .callout, .step-card, svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="top-row">
+      <div>
+        <span class="eyebrow">JAIN (Deemed-to-be University) · BBA Programme</span>
+        <h1>Family Business Project — Meeting Pack</h1>
+        <p class="sub">A simple, easy-to-read summary of what we are building, how everyone works together, and how the app will be set up safely.</p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="printAllBtn">Save All as PDF</button>
+        <button class="btn primary" type="button" id="printOneBtn">Print This Page</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Documents">
+      <button type="button" role="tab" class="on" data-tab="rgd"><span class="num">1</span>What We Need (Requirements)</button>
+      <button type="button" role="tab" data-tab="flow"><span class="num">2</span>How It Works (Step by Step)</button>
+      <button type="button" role="tab" data-tab="arch"><span class="num">3</span>How It Is Built (Simple Plan)</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: WHAT WE NEED ==================== -->
+  <section class="doc on" id="tab-rgd" role="tabpanel">
+    <div class="card doc-head">
+      <span class="kicker">Page 1 · Requirements Gathering</span>
+      <h2>What This Project Needs From Everyone</h2>
+      <div class="meta-row">
+        <span><b>Meeting Date:</b> 31 December 2026</span>
+        <span><b>Purpose:</b> Agree on the rules before final setup</span>
+        <span><span class="pill warn">Needs Sign-Off on 8 Questions</span></span>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>Why we are meeting first:</b> Before we connect final university logins, emails, and student lists, we want everyone (teachers, coordinators, and HOD) to agree on the exact rules — so there is no confusion or rework later.
+    </div>
+
+    <div class="card">
+      <h3>What Is This App For?</h3>
+      <p>Instead of writing a textbook essay about big companies, BBA students solve <b>one real problem inside their family business over 14 weeks</b>. Students who do not want to share family business details can choose a <b>standard project track</b> instead.</p>
+      <p>Everything happens in one simple website where each person sees only their own part.</p>
+    </div>
+
+    <div class="card">
+      <h3>Who Uses It &amp; What Each Person Does</h3>
+      <div class="grid-4">
+        <div class="role-box stu">
+          <b>Student</b>
+          <small>Chooses the track, submits a unique problem idea, uploads proof, writes a short reflection, and checks marks once released.</small>
+        </div>
+        <div class="role-box fac">
+          <b>Faculty Mentor</b>
+          <small>Approves the project idea, checks the work in Week 7, gives <b>all 100 marks</b>, and decides when marks are shown to students.</small>
+        </div>
+        <div class="role-box own">
+          <b>Business Owner (Family)</b>
+          <small><i>Only if the student opts in.</i> Signs permission to use masked data, watches the trial, and says if the student learned and helped — <b>no marks given</b>.</small>
+        </div>
+        <div class="role-box adm">
+          <b>Admin / HOD</b>
+          <small>Sets term dates, uploads the student list, creates accounts, tracks teacher progress, and downloads summary reports.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>3 Rules Already Agreed (30 Dec 2026)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Question Raised</th><th>What Was Agreed</th><th>Ready in App?</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>1</b></td>
+              <td>Should parents / business owners give marks?</td>
+              <td><b>No.</b> Parents only confirm whether the student learned in real life. <b>Teachers give all 100 marks.</b></td>
+              <td><span class="pill ok">Yes, done</span></td>
+            </tr>
+            <tr>
+              <td><b>2</b></td>
+              <td>What if a family doesn't want to share business problems?</td>
+              <td><b>No forcing.</b> The family business option is voluntary. Others can do a <b>standard project</b> instead.</td>
+              <td><span class="pill ok">Yes, done</span></td>
+            </tr>
+            <tr>
+              <td><b>3</b></td>
+              <td>Can one student work on more than one problem?</td>
+              <td><b>Yes</b>, as long as <b>each problem title is different</b> for that student.</td>
+              <td><span class="pill ok">Yes, done</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>What the App Already Lets People Do</h3>
+      <div class="grid-2">
+        <div>
+          <h4>Easy Sign-In &amp; Safety</h4>
+          <ul>
+            <li>Students, teachers, and admins sign in with email and password.</li>
+            <li>Parents / business owners get a <b>one-time email link</b> (no password to remember).</li>
+            <li>Nobody can see another student's files or hidden marks.</li>
+            <li>New users with a temporary password must pick their own password first.</li>
+          </ul>
+          <h4>Admin / HOD Tools</h4>
+          <ul>
+            <li>Set real semester start and end dates.</li>
+            <li>Upload an Excel/CSV sheet to add a whole class at once.</li>
+            <li>See charts of who is on track, who is late, and average marks per mentor.</li>
+            <li>Download a full history of all actions as a spreadsheet.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Student Project Work</h4>
+          <ul>
+            <li>Pick one of 3 levels: <b>Level 1</b> Study &amp; report · <b>Level 2</b> Build a sample · <b>Level 3</b> Run a real trial.</li>
+            <li>Save earlier drafts automatically so work is not lost.</li>
+            <li>Upload proof files (PDF, Excel, Word, photos) and paste a 2-minute video link.</li>
+            <li>Write a short 150-word reflection on what was different from textbooks.</li>
+            <li>Ask for a mark re-check after final marks are released.</li>
+            <li>Download or print a neat summary report of the project.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>8 Quick Decisions to Confirm in This Meeting</h3>
+      <p style="color:var(--muted);font-size:13.5px;margin-bottom:12px;">Tick the agreed boxes and type notes right here, then click <b>Save All as PDF</b> at the top.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Question</th><th>Choices</th><th>Notes / Final Answer</th><th>Who Decides</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>Q1</b></td>
+              <td><b>If a student does 2+ problems, how do we count marks?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Average of all</label>
+                <label><input type="checkbox"> Best mark only</label>
+                <label><input type="checkbox"> Separate grades</label>
+                <label><input type="checkbox"> Set a max limit</label>
+              </td>
+              <td><input class="note-in" placeholder="Example: Max 2 problems, take best score"></td>
+              <td>Shradha Mam / HOD</td>
+            </tr>
+            <tr>
+              <td><b>Q2</b></td>
+              <td><b>Where must each problem be unique?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Per student only</label>
+                <label><input type="checkbox"> Per business (siblings)</label>
+                <label><input type="checkbox"> Whole class</label>
+              </td>
+              <td><input class="note-in" placeholder="Right now: blocked per student, warns teacher for others"></td>
+              <td>Shradha Mam / Jinto</td>
+            </tr>
+            <tr>
+              <td><b>Q3</b></td>
+              <td><b>For students NOT using a family business, same marking?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Yes, same 100 marks</label>
+                <label><input type="checkbox"> Different marking</label>
+              </td>
+              <td><input class="note-in" placeholder="Write changes if different"></td>
+              <td>Shradha Mam</td>
+            </tr>
+            <tr>
+              <td><b>Q4</b></td>
+              <td><b>What if a parent does not reply at Week 14?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Teacher can still give marks</label>
+                <label><input type="checkbox"> Wait for HOD approval</label>
+              </td>
+              <td><input class="note-in" placeholder="Right now: teacher can still finish grading"></td>
+              <td>HOD / Faculty</td>
+            </tr>
+            <tr>
+              <td><b>Q5</b></td>
+              <td><b>Can students use a relative's or local shop? Any money rule?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Local/relative shop allowed</label>
+                <label><input type="checkbox"> Hide exact ₹ profit/sales</label>
+              </td>
+              <td><input class="note-in" placeholder="Write privacy rule"></td>
+              <td>HOD</td>
+            </tr>
+            <tr>
+              <td><b>Q6</b></td>
+              <td><b>How should students &amp; teachers sign in?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> JAIN Google/Microsoft login</label>
+                <label><input type="checkbox"> Email + password</label>
+              </td>
+              <td><input class="note-in" placeholder="Right now: email + password ready"></td>
+              <td>IT / Admin</td>
+            </tr>
+            <tr>
+              <td><b>Q7</b></td>
+              <td><b>File size &amp; video uploads</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> 4 MB files + YouTube/Drive link</label>
+                <label><input type="checkbox"> Pay for larger file storage</label>
+              </td>
+              <td><input class="note-in" placeholder="Write preference"></td>
+              <td>IT / Budget</td>
+            </tr>
+            <tr>
+              <td><b>Q8</b></td>
+              <td><b>How should we launch?</b></td>
+              <td class="opt-list">
+                <label><input type="checkbox"> Test with 1 section first</label>
+                <label><input type="checkbox"> Open to full batch</label>
+              </td>
+              <td><input class="note-in" placeholder="Which batch &amp; start date?"></td>
+              <td>HOD</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Agreement &amp; Sign-Off</h3>
+      <div class="sig-grid">
+        <div class="sig-box"><small>Faculty Lead</small><b>Shradha Mam</b><div class="sig-line"><span>Signature</span><span>Date: ___/___/2026</span></div></div>
+        <div class="sig-box"><small>Project Coordinator</small><b>Jinto Johnson C</b><div class="sig-line"><span>Signature</span><span>Date: ___/___/2026</span></div></div>
+        <div class="sig-box"><small>Head of Department</small><b>&nbsp;</b><div class="sig-line"><span>Name &amp; Signature</span><span>Date: ___/___/2026</span></div></div>
+        <div class="sig-box"><small>IT / Tech Support</small><b>&nbsp;</b><div class="sig-line"><span>Name &amp; Signature</span><span>Date: ___/___/2026</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: HOW IT WORKS ==================== -->
+  <section class="doc" id="tab-flow" role="tabpanel">
+    <div class="card doc-head">
+      <span class="kicker">Page 2 · Process Flow</span>
+      <h2>How the 14-Week Project Works (Step by Step)</h2>
+      <div class="meta-row">
+        <span><b>Total Time:</b> 14 Weeks</span>
+        <span><b>Who Marks:</b> Teacher only (100 marks)</span>
+        <span><b>Business Owner:</b> Optional helper &amp; validator (0 marks)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>The Full Journey at a Glance</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 480" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arrO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f47a10"/>
+            </marker>
+          </defs>
+
+          <!-- Lanes -->
+          <rect x="10" y="10" width="960" height="98" rx="12" fill="#f5f3ff" stroke="#ddd6fe"/>
+          <rect x="10" y="122" width="960" height="114" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+          <rect x="10" y="250" width="960" height="108" rx="12" fill="#f0f4fb" stroke="#c7d6f0"/>
+          <rect x="10" y="372" width="960" height="98" rx="12" fill="#fff7ed" stroke="#fed7aa"/>
+
+          <text x="26" y="55" font-size="11.5" font-weight="700" fill="#6b21a8">ADMIN / HOD</text>
+          <text x="26" y="180" font-size="11.5" font-weight="700" fill="#1565c0">STUDENT</text>
+          <text x="26" y="302" font-size="11.5" font-weight="700" fill="#0a2457">TEACHER</text>
+          <text x="26" y="317" font-size="10" fill="#334155">(Gives marks)</text>
+          <text x="26" y="416" font-size="11.5" font-weight="700" fill="#c2410c">FAMILY OWNER</text>
+          <text x="26" y="431" font-size="10" fill="#9a3412">(Optional only)</text>
+
+          <!-- Admin -->
+          <rect x="140" y="30" width="210" height="58" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="1.8"/>
+          <text x="245" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4c1d95">Start of Term</text>
+          <text x="245" y="73" text-anchor="middle" font-size="10.5" fill="#5b21b6">Set dates &amp; add student list</text>
+
+          <rect x="740" y="30" width="210" height="58" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="1.8"/>
+          <text x="845" y="55" text-anchor="middle" font-size="12.5" font-weight="700" fill="#4c1d95">End-of-Term Summary</text>
+          <text x="845" y="73" text-anchor="middle" font-size="10.5" fill="#5b21b6">Reports &amp; fair marking check</text>
+
+          <!-- Student -->
+          <rect x="140" y="148" width="155" height="62" rx="10" fill="#fff" stroke="#1565c0" stroke-width="1.8"/>
+          <text x="217" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#0a2457">Pick Your Option</text>
+          <text x="217" y="193" text-anchor="middle" font-size="10" fill="#475569">Family business OR standard</text>
+
+          <rect x="325" y="148" width="160" height="62" rx="10" fill="#fff" stroke="#1565c0" stroke-width="1.8"/>
+          <text x="405" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#0a2457">Week 2: Send Idea</text>
+          <text x="405" y="193" text-anchor="middle" font-size="10" fill="#475569">Title must be unique</text>
+
+          <rect x="515" y="148" width="150" height="62" rx="10" fill="#fff" stroke="#1565c0" stroke-width="1.8"/>
+          <text x="590" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#0a2457">Week 7: Show Proof</text>
+          <text x="590" y="193" text-anchor="middle" font-size="10" fill="#475569">Upload numbers &amp; notes</text>
+
+          <rect x="695" y="148" width="145" height="62" rx="10" fill="#fff" stroke="#1565c0" stroke-width="1.8"/>
+          <text x="767" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#0a2457">Week 14: Present</text>
+          <text x="767" y="193" text-anchor="middle" font-size="10" fill="#475569">Video &amp; short reflection</text>
+
+          <rect x="862" y="148" width="94" height="62" rx="10" fill="#ebf9f1" stroke="#147a46" stroke-width="1.8"/>
+          <text x="909" y="175" text-anchor="middle" font-size="12" font-weight="700" fill="#147a46">See Marks</text>
+          <text x="909" y="193" text-anchor="middle" font-size="10" fill="#147a46">or ask re-check</text>
+
+          <!-- Teacher -->
+          <rect x="325" y="273" width="160" height="62" rx="10" fill="#0a2457"/>
+          <text x="405" y="300" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Week 2: Check Idea</text>
+          <text x="405" y="317" text-anchor="middle" font-size="10" fill="#ffd202">Approve or ask for edits</text>
+
+          <rect x="515" y="273" width="150" height="62" rx="10" fill="#0a2457"/>
+          <text x="590" y="300" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Week 7: Check Work</text>
+          <text x="590" y="317" text-anchor="middle" font-size="10" fill="#c7d6f2">Give feedback &amp; advice</text>
+
+          <rect x="695" y="273" width="261" height="62" rx="10" fill="#0a2457"/>
+          <text x="825" y="299" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Week 14: Give 100 Marks &amp; Release</text>
+          <text x="825" y="317" text-anchor="middle" font-size="10" fill="#c7d6f2">Lock first, then share with student</text>
+
+          <!-- Owner -->
+          <rect x="325" y="394" width="160" height="56" rx="10" fill="#fff" stroke="#f47a10" stroke-width="1.8"/>
+          <text x="405" y="418" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">Week 2: Give Permission</text>
+          <text x="405" y="435" text-anchor="middle" font-size="10" fill="#7c2d12">Confirm masked data rules</text>
+
+          <rect x="515" y="394" width="150" height="56" rx="10" fill="#fff" stroke="#f47a10" stroke-width="1.8"/>
+          <text x="590" y="418" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">Week 10: Watch Trial</text>
+          <text x="590" y="435" text-anchor="middle" font-size="10" fill="#7c2d12">Note what worked</text>
+
+          <rect x="695" y="394" width="261" height="56" rx="10" fill="#fff4e8" stroke="#f47a10" stroke-width="2"/>
+          <text x="825" y="418" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">Week 14: Confirm Learning</text>
+          <text x="825" y="435" text-anchor="middle" font-size="10" fill="#7c2d12">Feedback only (not marks)</text>
+
+          <!-- Arrows -->
+          <line x1="217" y1="88" x2="217" y2="146" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="295" y1="179" x2="323" y2="179" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="405" y1="210" x2="405" y2="271" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="485" y1="179" x2="513" y2="179" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="590" y1="210" x2="590" y2="271" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="665" y1="179" x2="693" y2="179" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="767" y1="210" x2="767" y2="271" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+          <line x1="909" y1="273" x2="909" y2="212" stroke="#147a46" stroke-width="1.8" marker-end="url(#arr)"/>
+          <line x1="845" y1="273" x2="845" y2="90" stroke="#6b21a8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/>
+          <line x1="405" y1="335" x2="405" y2="392" stroke="#f47a10" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrO)"/>
+          <line x1="590" y1="335" x2="590" y2="392" stroke="#f47a10" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrO)"/>
+          <line x1="825" y1="394" x2="825" y2="337" stroke="#f47a10" stroke-width="1.7" stroke-dasharray="4 3" marker-end="url(#arrO)"/>
+        </svg>
+      </div>
+      <p style="color:var(--muted);font-size:13px;margin-top:8px;">The orange row is <b>only used when a student chooses the Family Business option</b>. Otherwise, the app skips those steps automatically.</p>
+    </div>
+
+    <div class="card">
+      <h3>What Happens at Each Stage</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Who</th><th>What They Do</th><th>If Student Picks Standard Track</th></tr></thead>
+          <tbody>
+            <tr><td><b>Week 1–2</b></td><td><span class="pill blue">Student</span></td><td>Submits the problem idea, subject area, and risk level.</td><td>Same</td></tr>
+            <tr><td><b>Week 2</b></td><td><span class="pill navy">Teacher</span></td><td>Approves the idea — or sends it back with clear comments to fix.</td><td>Same</td></tr>
+            <tr><td><b>Week 2</b></td><td><span class="pill warn">Family Owner</span></td><td>Signs permission to share masked records and confirms any budget limit.</td><td><span class="pill gray">Not needed</span></td></tr>
+            <tr><td><b>Week 7</b></td><td><span class="pill blue">Student</span></td><td>Uploads proof collected so far (numbers, photos, notes).</td><td>Same</td></tr>
+            <tr><td><b>Week 7</b></td><td><span class="pill navy">Teacher</span></td><td>Checks the proof and leaves suggestions for the second half.</td><td>Same</td></tr>
+            <tr><td><b>Week 10</b></td><td><span class="pill warn">Family Owner</span></td><td>Watches the trial in the shop/office and writes a short observation.</td><td><span class="pill gray">Not needed</span></td></tr>
+            <tr><td><b>Week 14</b></td><td><span class="pill blue">Student</span></td><td>Shares final proof, a 2-minute video link, and a 150-word reflection.</td><td>Same</td></tr>
+            <tr><td><b>Week 14</b></td><td><span class="pill warn">Family Owner</span></td><td>Says <b>Validated</b>, <b>Partially validated</b>, or <b>Needs work</b> (feedback only, 0 marks).</td><td><span class="pill gray">Not needed</span></td></tr>
+            <tr><td><b>Week 14</b></td><td><span class="pill navy">Teacher</span></td><td>Scores all <b>100 marks</b>, locks them, and releases them to the student.</td><td>Same</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Special Situations Handled Automatically</h3>
+      <div class="grid-3">
+        <div class="step-card"><b>Idea Needs Edits</b><p>If a teacher asks for changes, the comment turns into a to-do item for the student, and old versions are saved.</p></div>
+        <div class="step-card"><b>Mismatch Warning</b><p>If a parent says "Needs work" but the teacher gives 80+/100 (or the opposite), the app flags it so the teacher double-checks.</p></div>
+        <div class="step-card"><b>Extra Time &amp; Re-checks</b><p>Teachers can grant deadline extensions with a reason. After marks are released, students can request a mark review.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: HOW IT IS BUILT ==================== -->
+  <section class="doc" id="tab-arch" role="tabpanel">
+    <div class="card doc-head">
+      <span class="kicker">Page 3 · Software Plan (Plain English)</span>
+      <h2>How the Website Is Built &amp; Kept Safe</h2>
+      <div class="meta-row">
+        <span><b>Design:</b> One clean Portal layout (mobile + laptop friendly)</span>
+        <span><b>Safety Check:</b> Already tested &amp; passed</span>
+        <span><b>Ready for:</b> Pilot batch after sign-off</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>How Everything Connects (No Technical Jargon)</h3>
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 220" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, sans-serif">
+          <defs>
+            <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0a2457"/>
+            </marker>
+          </defs>
+          <rect x="20" y="35" width="185" height="150" rx="14" fill="#eff6ff" stroke="#1565c0" stroke-width="1.8"/>
+          <text x="112" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#0a2457">Phones &amp; Laptops</text>
+          <text x="112" y="98" text-anchor="middle" font-size="11.5" fill="#475569">Students, Teachers,</text>
+          <text x="112" y="116" text-anchor="middle" font-size="11.5" fill="#475569">Parents &amp; HOD</text>
+          <text x="112" y="148" text-anchor="middle" font-size="10.5" fill="#1565c0">Opens in any browser</text>
+
+          <rect x="255" y="35" width="195" height="150" rx="14" fill="#0a2457"/>
+          <text x="352" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">The Portal Website</text>
+          <text x="352" y="98" text-anchor="middle" font-size="11.5" fill="#c7d6f2">Checks who signed in</text>
+          <text x="352" y="116" text-anchor="middle" font-size="11.5" fill="#c7d6f2">&amp; shows only their work</text>
+          <text x="352" y="148" text-anchor="middle" font-size="10.5" fill="#ffd202">Hosted on Vercel (fast)</text>
+
+          <rect x="500" y="35" width="190" height="150" rx="14" fill="#fff" stroke="#0a2457" stroke-width="1.8"/>
+          <text x="595" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#0a2457">Secure Storage</text>
+          <text x="595" y="98" text-anchor="middle" font-size="11.5" fill="#475569">Projects, files, marks,</text>
+          <text x="595" y="116" text-anchor="middle" font-size="11.5" fill="#475569">comments &amp; history</text>
+          <text x="595" y="148" text-anchor="middle" font-size="10.5" fill="#147a46">Saved in Turso (India)</text>
+
+          <rect x="735" y="35" width="165" height="150" rx="14" fill="#fff4e8" stroke="#f47a10" stroke-width="1.8"/>
+          <text x="817" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#9a3412">Email Alerts</text>
+          <text x="817" y="98" text-anchor="middle" font-size="11.5" fill="#7c2d12">Login links for parents</text>
+          <text x="817" y="116" text-anchor="middle" font-size="11.5" fill="#7c2d12">&amp; deadline reminders</text>
+          <text x="817" y="148" text-anchor="middle" font-size="10.5" fill="#c2410c">Optional (Resend)</text>
+
+          <line x1="205" y1="110" x2="253" y2="110" stroke="#0a2457" stroke-width="2" marker-end="url(#arrB)"/>
+          <line x1="450" y1="110" x2="498" y2="110" stroke="#0a2457" stroke-width="2" marker-end="url(#arrB)"/>
+          <line x1="450" y1="158" x2="733" y2="158" stroke="#f47a10" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrB)"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>How Student &amp; Family Data Is Kept Safe</h3>
+      <div class="grid-2">
+        <ul>
+          <li><b>Private passwords:</b> Passwords are scrambled safely — nobody (not even admins) can read them.</li>
+          <li><b>Automatic lock:</b> If someone guesses a wrong password 8 times, the account locks for 15 minutes.</li>
+          <li><b>One-time parent links:</b> Family login links work only once and expire after 30 minutes.</li>
+        </ul>
+        <ul>
+          <li><b>Strict privacy walls:</b> Students only see their own project; marks stay hidden until the teacher releases them.</li>
+          <li><b>Safe file uploads:</b> Only real documents/images up to 4 MB are allowed (fake/harmful files are rejected).</li>
+          <li><b>Clean Excel exports:</b> Spreadsheet downloads are protected against harmful formulas.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Simple Launch Plan (After Everyone Agrees Today)</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Step</th><th>What Happens</th><th>When</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><b>Step 1</b></td><td>Agree on the 8 questions on Page 1 (marking, rules, privacy).</td><td>Today's meeting</td><td><span class="pill warn">Now</span></td></tr>
+            <tr><td><b>Step 2</b></td><td>Turn on the live website, database, and email alerts with sample mode switched OFF.</td><td>Right after approval</td><td><span class="pill gray">Next</span></td></tr>
+            <tr><td><b>Step 3</b></td><td>Test with 1 small class (20–30 students), check parent links and teacher grading.</td><td>Pilot week</td><td><span class="pill gray">Next</span></td></tr>
+            <tr><td><b>Step 4</b></td><td>Fix anything confusing from the pilot, then open to all BBA classes.</td><td>Full launch</td><td><span class="pill gray">Later</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout info">
+      <b>3 simple limits to be aware of:</b> (1) Uploaded files are limited to <b>4 MB each</b> — 2-minute videos should be shared as unlisted YouTube or Google Drive links unless extra storage is added. (2) Email reminders need an email service turned on before launch. (3) If IT prefers JAIN Google/Microsoft login instead of email + password, we can connect that after today's decision (Q6).
+    </div>
+  </section>
+</main>
+
+<script>
+  const tabs = document.querySelectorAll('.tabs [data-tab]');
+  const docs = document.querySelectorAll('.doc');
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.toggle('on', b === btn));
+      docs.forEach(d => d.classList.toggle('on', d.id === 'tab-' + btn.dataset.tab));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  document.getElementById('printAllBtn').addEventListener('click', () => window.print());
+
+  document.getElementById('printOneBtn').addEventListener('click', () => {
+    const active = document.querySelector('.doc.on');
+    const style = document.createElement('style');
+    style.textContent = `@media print { .doc { display: none !important; } #${active.id} { display: flex !important; page-break-after: auto !important; } }`;
+    document.head.appendChild(style);
+    window.print();
+    setTimeout(() => style.remove(), 500);
+  });
+</script>
+</body>
+</html>

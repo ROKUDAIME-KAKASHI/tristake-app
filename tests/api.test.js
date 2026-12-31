@@ -12,6 +12,10 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tristake-test-'));
 process.argv.push(`--data=${tmpDir}`, '--reset');
 process.env.DEMO_MODE = 'true';
 process.env.DEMO_SEED_PASSWORD = 'Password123!';
+// Keep tests isolated from any live email credentials in local .env.
+process.env.GAS_EMAIL_URL = '';
+process.env.GAS_EMAIL_SECRET = '';
+process.env.RESEND_API_KEY = '';
 
 const { handler, closeDb } = require('../server');
 const { resetRateLimits } = require('../auth');

@@ -7,10 +7,14 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+// Load local .env automatically on Node 22.12+ / 24 (ignored if missing, e.g. on Vercel).
+if (typeof process.loadEnvFile === 'function') {
+  try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { /* no local .env */ }
+}
 const F = require('./framework');
 const { openDb, schemaVersion, UPLOAD_DIR } = require('./db');
 const A = require('./auth');
-const { notify, sendEmail } = require('./notify');
+const { notify, sendEmail, isEmailConfigured } = require('./notify');
 
 const PORT = Number(process.env.PORT) || 3011;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -647,7 +651,7 @@ route('GET', '/api/health', async () => {
     db: db.kind,
     schemaVersion: await schemaVersion(db),
     demoMode: isDemoMode(),
-    emailConfigured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+    emailConfigured: isEmailConfigured(),
     uptimeSec: Math.round((Date.now() - START_TIME) / 1000)
   };
 });
@@ -655,7 +659,7 @@ route('GET', '/api/health', async () => {
 route('GET', '/api/config', async () => ({
   dev: DEV,
   demoMode: isDemoMode(),
-  emailConfigured: !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+  emailConfigured: isEmailConfigured(),
   tiers: F.tiers, domains: F.domains, competencies: F.competencies, rubric: F.rubric,
   outcomeValidation: F.outcomeValidation,
   bands: F.bands, checklist: F.checklist, milestones: F.milestones,
