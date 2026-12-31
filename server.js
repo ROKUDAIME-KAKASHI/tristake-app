@@ -14,7 +14,7 @@ if (typeof process.loadEnvFile === 'function') {
 const F = require('./framework');
 const { openDb, schemaVersion, UPLOAD_DIR } = require('./db');
 const A = require('./auth');
-const { notify, sendEmail, isEmailConfigured } = require('./notify');
+const { notify, sendEmail, isEmailConfigured, activeEmailProvider, setEmailLogger } = require('./notify');
 
 const PORT = Number(process.env.PORT) || 3011;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -34,7 +34,21 @@ let ready;
 function init() {
   if (!ready) {
     ready = openDb({ reset: process.argv.includes('--reset') })
-      .then(d => { db = d; })
+      .then(d => {
+        db = d;
+        setEmailLogger(async ({ recipient, subject, provider, status, error, remainingQuota }) => {
+          await d.run(
+            'INSERT INTO email_logs (recipient, subject, provider, status, error, remaining_quota, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            String(recipient || '').slice(0, 160),
+            String(subject || '').slice(0, 200),
+            String(provider || 'unknown'),
+            status === 'sent' ? 'sent' : 'failed',
+            error ? String(error).slice(0, 300) : null,
+            remainingQuota ?? null,
+            now()
+          );
+        });
+      })
       .catch(e => { ready = null; throw e; });
   }
   return ready;
@@ -773,10 +787,15 @@ route('POST', '/api/auth/magic-link/consume', async ({ req, res }) => {
   }
   const updated = await db.run('UPDATE magic_links SET used_at = ? WHERE id = ? AND used_at IS NULL', now(), row.id);
   if (!updated.changes) fail(401, 'This sign-in link has already been used.');
+  // Business owners authenticate solely via one-time email links — no temp password wall needed.
+  const mustChange = row.role === 'owner' ? false : !!row.must_change_password;
+  if (row.role === 'owner' && row.must_change_password) {
+    await db.run('UPDATE users SET must_change_password = 0 WHERE id = ?', row.user_id);
+  }
   await createSession(req, res, row.user_id);
   return {
     ok: true,
-    user: { id: row.user_id, name: row.name, email: row.email, role: row.role, title: row.title, must_change_password: !!row.must_change_password }
+    user: { id: row.user_id, name: row.name, email: row.email, role: row.role, title: row.title, must_change_password: mustChange }
   };
 });
 
@@ -1469,9 +1488,42 @@ route('PUT', '/api/settings/week', async ({ req }) => {
 });
 
 // ================================================================ ADMIN / HOD APIs
+async function getEmailStats() {
+  const dayStart = new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z';
+  const [todayRows, totalRow, lastQuotaRow, recent] = await Promise.all([
+    db.all('SELECT status, COUNT(*) AS n FROM email_logs WHERE at >= ? GROUP BY status', dayStart),
+    db.get("SELECT COUNT(*) AS n FROM email_logs WHERE status = 'sent'"),
+    db.get('SELECT remaining_quota, at FROM email_logs WHERE remaining_quota IS NOT NULL ORDER BY id DESC LIMIT 1'),
+    db.all('SELECT id, recipient, subject, provider, status, error, remaining_quota, at FROM email_logs ORDER BY id DESC LIMIT 10')
+  ]);
+  const map = Object.fromEntries(todayRows.map(r => [r.status, Number(r.n)]));
+  const sentToday = map.sent || 0;
+  const failedToday = map.failed || 0;
+  const provider = activeEmailProvider();
+  const dailyQuota = Number(process.env.GAS_DAILY_QUOTA) || (provider === 'gas' ? 100 : null);
+  const remainingQuota = (lastQuotaRow && lastQuotaRow.at >= dayStart)
+    ? Number(lastQuotaRow.remaining_quota)
+    : (dailyQuota !== null ? Math.max(0, dailyQuota - sentToday) : null);
+  return {
+    provider,
+    configured: isEmailConfigured(),
+    sentToday,
+    failedToday,
+    totalSent: Number(totalRow?.n || 0),
+    dailyQuota,
+    remainingQuota,
+    recent
+  };
+}
+
+route('GET', '/api/admin/email-stats', async ({ req }) => {
+  await requireAdmin(req);
+  return getEmailStats();
+});
+
 route('GET', '/api/admin/overview', async ({ req }) => {
   await requireAdmin(req);
-  const [cohorts, users, studentIds, recentAudit, openAppeals] = await Promise.all([
+  const [cohorts, users, studentIds, recentAudit, openAppeals, emailStats] = await Promise.all([
     db.all('SELECT * FROM cohorts ORDER BY archived, start_date DESC, name'),
     db.all('SELECT id, name, email, role, title, active, must_change_password, created_at FROM users ORDER BY role, name'),
     db.all('SELECT id FROM students WHERE archived = 0'),
@@ -1479,13 +1531,15 @@ route('GET', '/api/admin/overview', async ({ req }) => {
       FROM activity a LEFT JOIN users u ON u.id = a.user_id
       JOIN students s ON s.id = a.student_id JOIN users su ON su.id = s.user_id
       ORDER BY a.at DESC LIMIT 25`),
-    db.get("SELECT COUNT(*) AS n FROM grade_appeals WHERE status = 'open'")
+    db.get("SELECT COUNT(*) AS n FROM grade_appeals WHERE status = 'open'"),
+    getEmailStats()
   ]);
   const rows = await Promise.all(studentIds.map(r => loadStudent(r.id)));
   const analytics = await computeAnalytics(rows);
   return {
     analytics,
     openAppeals: openAppeals.n,
+    emailStats,
     cohorts,
     usersCount: {
       total: users.length,

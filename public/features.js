@@ -532,6 +532,31 @@
           <section class="lcard"><h3>Grade bands (completed)</h3>${barChart(Object.entries(an.bands || {}).map(([k, v]) => [k, v]), an.totalStudents || 1, 'green')}</section>
           <section class="lcard"><h3>Domains</h3>${barChart(Object.entries(an.domains || {}).map(([k, v]) => [k, v]), an.totalStudents || 1, 'orange')}</section>
           <section class="lcard"><h3>Open appeals</h3><p><b style="font-size:28px;color:#0a2457">${d.openAppeals || 0}</b> open grade review request(s).</p></section>
+          ${(() => {
+            const es = d.emailStats || { provider: 'none', sentToday: 0, failedToday: 0, totalSent: 0, dailyQuota: null, remainingQuota: null, recent: [] };
+            const pct = es.dailyQuota ? Math.min(100, Math.round((es.sentToday / es.dailyQuota) * 100)) : 0;
+            const label = es.provider === 'gas' ? 'Google Apps Script' : es.provider === 'resend' ? 'Resend' : 'Not configured';
+            return `<section class="lcard">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <h3 style="margin:0">Email usage</h3>
+                <span class="fs-pill ${es.configured ? 'ok' : 'warn'}">${esc(label)}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:center">
+                <div><b style="font-size:22px;color:#0a2457;display:block">${es.sentToday}</b><small>Sent today</small></div>
+                <div><b style="font-size:22px;color:${es.failedToday ? '#b91c1c' : '#0a2457'};display:block">${es.failedToday}</b><small>Failed today</small></div>
+                <div><b style="font-size:22px;color:#0a2457;display:block">${es.totalSent}</b><small>Total sent</small></div>
+              </div>
+              ${es.dailyQuota !== null ? `<div style="margin-top:10px">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:#526281">
+                  <span>Daily quota used</span><b>${es.sentToday}/${es.dailyQuota} (${es.remainingQuota ?? 0} left)</b>
+                </div>
+                <div class="fs-bar-track ${pct >= 85 ? 'red' : pct >= 60 ? 'orange' : 'green'}" style="margin-top:5px"><i style="width:${pct}%"></i></div>
+              </div>` : ''}
+              ${(es.recent || []).length ? `<ul class="fs-notif-list" style="margin-top:10px;max-height:160px">
+                ${es.recent.slice(0, 5).map(e => `<li><b style="font-size:12px">${esc(e.recipient)} <span class="fs-pill ${e.status === 'sent' ? 'ok' : 'bad'}" style="margin-left:4px">${esc(e.status)}</span></b><small>${esc(e.subject)}${e.error ? ` · ${esc(e.error)}` : ''}</small></li>`).join('')}
+              </ul>` : '<p class="lsub" style="margin-top:10px">No emails logged yet.</p>'}
+            </section>`;
+          })()}
           ${window.renderFacultyWeekControl(config)}
         </aside></div>`;
     } else if (t === 'cohorts') {
