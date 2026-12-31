@@ -218,6 +218,17 @@ CREATE TABLE IF NOT EXISTS nudges (
   seen_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS email_logs (
+  id INTEGER PRIMARY KEY,
+  recipient TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('sent','failed')),
+  error TEXT,
+  remaining_quota INTEGER,
+  at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -225,7 +236,7 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 const TABLES = [
-  'grade_appeals', 'notifications', 'magic_links', 'proposal_versions',
+  'email_logs', 'grade_appeals', 'notifications', 'magic_links', 'proposal_versions',
   'nudges', 'todos', 'sessions', 'activity', 'comments', 'milestone_status',
   'files', 'checklist_status', 'rubric_scores', 'competence', 'students',
   'cohorts', 'users', 'settings', 'schema_migrations'
@@ -708,6 +719,22 @@ const MIGRATIONS = [
     async up(db) {
       await addColumnIfMissing(db, 'users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
       await addColumnIfMissing(db, 'users', 'locked_until', 'TEXT');
+    }
+  },
+  {
+    version: 5,
+    name: 'email_usage_logs',
+    async up(db) {
+      await db.exec(`CREATE TABLE IF NOT EXISTS email_logs (
+        id INTEGER PRIMARY KEY,
+        recipient TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('sent','failed')),
+        error TEXT,
+        remaining_quota INTEGER,
+        at TEXT NOT NULL
+      );`);
     }
   }
 ];

@@ -72,7 +72,7 @@ test('health endpoint & security headers', async () => {
   assert.equal(h.status, 200);
   assert.equal(h.json.status, 'ok');
   assert.equal(h.json.db, 'local');
-  assert.equal(h.json.schemaVersion, 4);
+  assert.equal(h.json.schemaVersion, 5);
   assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(h.headers.get('x-frame-options'), 'DENY');
   assert.ok(h.headers.get('content-security-policy'));
@@ -299,6 +299,11 @@ test('admin console: overview, cohort CRUD, user creation, CSV bulk import, audi
   assert.equal(ov.status, 200);
   assert.equal(ov.json.analytics.totalStudents, 10);
   assert.ok(ov.json.analytics.facultyCalibration.length >= 2);
+  assert.ok(ov.json.emailStats, 'Expected emailStats in admin overview');
+  const es = await req('GET', '/api/admin/email-stats', { cookie: admin });
+  assert.equal(es.status, 200);
+  assert.equal(typeof es.json.sentToday, 'number');
+  assert.equal(typeof es.json.totalSent, 'number');
 
   // Create cohort
   const coh = await req('POST', '/api/admin/cohorts', {
@@ -496,4 +501,19 @@ test('security hardening: fixes #1-#10', async () => {
   }
   const locked = await req('POST', '/api/auth/login', { body: { email: lockEmail, password: 'wrong-password' } });
   assert.equal(locked.status, 429);
+
+  // Magic link for newly created owner clears must_change_password for 1-click sign-in
+  const newOwn = await req('POST', '/api/admin/users', {
+    cookie: admin,
+    body: { name: 'Magic Owner', email: 'magic.owner@family.example.com', role: 'owner', title: 'Parent' }
+  });
+  assert.equal(newOwn.status, 200);
+  const mlIssued = await req('POST', `/api/admin/users/${newOwn.json.user.id}/magic-link`, { cookie: admin });
+  assert.equal(mlIssued.status, 200);
+  const mlToken = mlIssued.json.link.split('#magic=')[1];
+  const mlConsume = await req('POST', '/api/auth/magic-link/consume', { body: { token: mlToken } });
+  assert.equal(mlConsume.status, 200);
+  assert.equal(mlConsume.json.user.must_change_password, false);
+  const ownStudents = await req('GET', '/api/students', { cookie: mlConsume.cookie });
+  assert.equal(ownStudents.status, 200);
 });

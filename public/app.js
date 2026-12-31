@@ -191,6 +191,21 @@ async function loadNotifs() {
   try { S.notifs = await api('GET', '/api/notifications'); } catch { S.notifs = { items: [], unread: 0 }; }
 }
 
+async function consumeMagicFromHash() {
+  const magicMatch = location.hash.match(/^#\/?magic=([a-f0-9]+)$/i);
+  if (!magicMatch) return false;
+  try {
+    await api('POST', '/api/auth/magic-link/consume', { token: magicMatch[1] });
+    history.replaceState(null, '', location.pathname);
+    toast('Signed in with your one-time link');
+    return true;
+  } catch (e) {
+    history.replaceState(null, '', location.pathname);
+    S.signNote = { tone: 'bad', text: e.message };
+    return false;
+  }
+}
+
 async function boot() {
   try { S.config = await api('GET', '/api/config'); }
   catch {
@@ -200,22 +215,17 @@ async function boot() {
   }
   window.registerPwa?.(S.config.dev);
   if (S.config.dev) devReload();
-  // Consume one-time magic sign-in link if present in URL hash (#magic=...)
-  const magicMatch = location.hash.match(/^#magic=([a-f0-9]+)$/i);
-  if (magicMatch) {
-    try {
-      await api('POST', '/api/auth/magic-link/consume', { token: magicMatch[1] });
-      history.replaceState(null, '', location.pathname);
-      toast('Signed in with your one-time link');
-    } catch (e) {
-      history.replaceState(null, '', location.pathname);
-      S.signNote = { tone: 'bad', text: e.message };
-    }
-  }
+  await consumeMagicFromHash();
   try {
     S.me = (await api('GET', '/api/me')).user;
-    await Promise.all([loadStudents(), loadNotifs()]);
-  } catch { S.me = null; }
+  } catch {
+    S.me = null;
+  }
+  if (S.me && !S.me.must_change_password) {
+    try { await Promise.all([loadStudents(), loadNotifs()]); } catch { /* handled on render */ }
+  } else {
+    S.students = []; S.notifs = { items: [], unread: 0 };
+  }
   await render();
   hideSplash();
 }
@@ -234,6 +244,10 @@ async function loadStudents() { S.students = (await api('GET', '/api/students'))
 async function render() {
   document.body.classList.toggle('still', !animate);
   if (!S.me) { await renderLogin(); return after(); }
+  if (S.me.must_change_password) {
+    app.innerHTML = `<div class="lite jn" style="min-height:100vh;display:grid;place-items:center;padding:24px"><p class="boot">Please set your new password to continue…</p></div>`;
+    return after();
+  }
   const r = route();
   if (!r.page) return go(homeHash());
   if (r.page === 'admin') {
@@ -306,7 +320,12 @@ function after() {
     animate = false;
     await render();
   };
-  window.__clearMustChange = () => { if (S.me) S.me.must_change_password = false; };
+  window.__clearMustChange = async () => {
+    if (S.me) S.me.must_change_password = false;
+    await Promise.all([loadStudents(), loadNotifs()]);
+    animate = true;
+    go(homeHash());
+  };
   document.body.classList.toggle('lite-on', useLite() || !S.me);
   document.body.classList.toggle('side-min', S.sideMin);
   document.querySelectorAll('.side nav a, .jside nav a').forEach(a => { if (!a.title) a.title = a.querySelector('span')?.textContent.trim() || ''; });
@@ -394,7 +413,22 @@ function moveInk() {
 window.addEventListener('resize', moveInk);
 function fillSlider(el) { el.style.setProperty('--p', `${(el.value - el.min) / (el.max - el.min) * 100}%`); }
 
-window.addEventListener('hashchange', () => {
+window.addEventListener('hashchange', async () => {
+  if (/^#\/?magic=[a-f0-9]+$/i.test(location.hash)) {
+    const ok = await consumeMagicFromHash();
+    if (ok) {
+      try { S.me = (await api('GET', '/api/me')).user; } catch { S.me = null; }
+      S.detail = null;
+      if (S.me && !S.me.must_change_password) {
+        try { await Promise.all([loadStudents(), loadNotifs()]); } catch { /* ignore */ }
+      } else {
+        S.students = []; S.notifs = { items: [], unread: 0 };
+      }
+      animate = true;
+      return render().then(() => { if (S.me && !S.me.must_change_password) go(homeHash()); window.scrollTo({ top: 0 }); });
+    }
+    return render();
+  }
   S.navOpen = false; S.bellOpen = false; animate = true;
   if (overlay.querySelector('.bell-pop, .acct-pop')) overlay.innerHTML = '';
   histMove();
@@ -407,8 +441,8 @@ window.addEventListener('hashchange', () => {
 // One page in JAIN colours: pick who you are, find your name, sign in.
 const SIGN = {
   student: { label: 'Student', icon: 'student', does: 'Run a project in your family business and upload proof of what changed.', find: 'Search by name or roll number' },
-  faculty: { label: 'Faculty mentor', icon: 'faculty', does: 'Approve projects, check the evidence and award 70 of the 100 marks.', find: 'Search by name' },
-  owner: { label: 'Family member', icon: 'owner', does: 'Open up the business, watch the trial and award the other 30 marks.', find: 'Search by name or business' },
+  faculty: { label: 'Faculty mentor', icon: 'faculty', does: 'Approve projects, check the evidence and award all 100 marks.', find: 'Search by name' },
+  owner: { label: 'Family member', icon: 'owner', does: 'Approve masked data access, watch the trial and validate learning outcomes.', find: 'Search by name or business' },
   admin: { label: 'Admin / HOD', icon: 'admin', does: 'Manage cohorts, users, pairings, CSV imports and institutional analytics.', find: 'Search admin accounts' }
 };
 const SI = {
@@ -553,11 +587,16 @@ app.addEventListener('submit', async (e) => {
       });
       S.me = (await api('GET', '/api/me')).user;
       S.detail = null; S.filter = 'all'; S.search = '';
-      await Promise.all([loadStudents(), loadNotifs()]);
+      if (!S.me.must_change_password) {
+        await Promise.all([loadStudents(), loadNotifs()]);
+      } else {
+        S.students = []; S.notifs = { items: [], unread: 0 };
+      }
       toast(`Signed in as ${S.me.name} · ${ROLE[S.me.role]}`, 'info');
       animate = true;
       history.replaceState(null, '', location.pathname);
-      go(homeHash());
+      if (S.me.must_change_password) await render();
+      else go(homeHash());
     } catch (err) { btn.disabled = false; toast(err.message, 'err'); }
     return;
   }
