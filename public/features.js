@@ -60,14 +60,16 @@
   function openModal(title, bodyHtml, onMount) {
     const ov = document.getElementById('overlay');
     if (!ov) return;
-    ov.innerHTML = `<div class="scrim" data-fs-close="1"><div class="dialog" role="dialog" aria-modal="true" style="max-width:520px;width:calc(100% - 24px)">
+    ov.innerHTML = `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" style="max-width:520px;width:calc(100% - 24px)">
       <div class="dh"><span class="label">Family Business Project</span><h3>${esc(title)}</h3></div>
       <div class="db fs-modal-body">${bodyHtml}</div>
     </div></div>`;
     const close = () => { ov.innerHTML = ''; document.removeEventListener('keydown', onKey); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
-    ov.onclick = (e) => { if (e.target.dataset.fsClose || e.target.closest('[data-fs-close="1"]')) close(); };
+    ov.onclick = (e) => {
+      if (e.target.classList.contains('scrim') || e.target.closest('button[data-fs-close="1"]')) close();
+    };
     if (onMount) onMount(ov, close);
   }
 
