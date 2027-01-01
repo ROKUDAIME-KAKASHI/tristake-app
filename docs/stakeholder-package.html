@@ -281,6 +281,40 @@
     </div>
 
     <div class="card">
+      <h3>Software &amp; Tools — What We Used &amp; What We Still Need</h3>
+      <p style="color:var(--muted);font-size:13.5px;margin-bottom:12px;">Listed in plain English with cost status so everyone can plan budget and IT support easily.</p>
+      <h4>Already Used (Built &amp; Ready Today)</h4>
+      <div class="tbl-wrap" style="margin-bottom:16px">
+        <table>
+          <thead><tr><th>Tool / Software</th><th>What It Does</th><th>Cost Today</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><b>Any Web Browser</b><br><small>Chrome, Edge, Safari</small></td><td>Opens the portal on phones and laptops — nothing for students or parents to install.</td><td>Free</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Node.js 24 &amp; HTML/CSS/JS</b></td><td>Runs the website, login checks, rules, and simple Portal screens with minimal extra software.</td><td>Free</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>GitHub</b></td><td>Saves all code safely, tracks every change, and checks updates automatically.</td><td>Free</td><td><span class="pill ok">Ready</span></td></tr>
+            <tr><td><b>Vercel</b></td><td>Puts the website live on the internet fast and updates automatically on changes.</td><td>Free tier</td><td><span class="pill ok">Live</span></td></tr>
+            <tr><td><b>Turso Database</b></td><td>Stores student projects, marks, comments, uploaded files, and history (India region).</td><td>Free tier</td><td><span class="pill ok">Connected</span></td></tr>
+            <tr><td><b>Google Apps Script</b></td><td>Sends one-time parent login links and email reminders using a Google account (100/day free Gmail; 1,500/day Workspace).</td><td>Free</td><td><span class="pill ok">Connected</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h4>Still Needed (Before Full Batch Launch)</h4>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Item Needed</th><th>Why We Need It</th><th>Required?</th><th>Cost / Option</th></tr></thead>
+          <tbody>
+            <tr><td><b>Class List (Excel / CSV) &amp; Term Dates</b></td><td>Real student names, emails, roll numbers, faculty mentors, and optional family owners + start/end dates.</td><td><span class="pill navy">Must have</span></td><td>Free (from dept.)</td></tr>
+            <tr><td><b>Official Department Email Account</b></td><td>Sends emails from a trusted JAIN/department address instead of a personal Gmail.</td><td><span class="pill warn">Recommended</span></td><td>Free (Workspace)</td></tr>
+            <tr><td><b>Video Hosting (YouTube / Google Drive)</b></td><td>For students' 2-minute video pitches (since direct portal uploads are limited to 4 MB).</td><td><span class="pill navy">Must have</span></td><td>Free (unlisted links)</td></tr>
+            <tr><td><b>Larger File Storage (Vercel Blob / S3)</b></td><td>Only needed if students must upload big files (&gt;4 MB) or videos directly inside the portal.</td><td><span class="pill gray">Optional</span></td><td>Paid usage</td></tr>
+            <tr><td><b>Custom Email Service (Resend)</b></td><td>Needed only if we outgrow Google's 100–1,500 emails/day limit or want bounce tracking.</td><td><span class="pill gray">Optional</span></td><td>Free tier / paid</td></tr>
+            <tr><td><b>University Login (Google / Microsoft SSO)</b></td><td>Lets students &amp; teachers sign in with their existing JAIN email button instead of a separate password.</td><td><span class="pill gray">Optional</span></td><td>IT approval needed</td></tr>
+            <tr><td><b>Custom Web Address (Domain)</b></td><td>Nice college link like <code>familybiz.jainuniversity.ac.in</code> instead of the default Vercel link.</td><td><span class="pill gray">Optional</span></td><td>Free (college DNS)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>8 Quick Decisions to Confirm in This Meeting</h3>
       <p style="color:var(--muted);font-size:13.5px;margin-bottom:12px;">Tick the agreed boxes and type notes right here, then click <b>Save All as PDF</b> at the top.</p>
       <div class="tbl-wrap">
@@ -571,7 +605,7 @@
           <text x="817" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#9a3412">Email Alerts</text>
           <text x="817" y="98" text-anchor="middle" font-size="11.5" fill="#7c2d12">Login links for parents</text>
           <text x="817" y="116" text-anchor="middle" font-size="11.5" fill="#7c2d12">&amp; deadline reminders</text>
-          <text x="817" y="148" text-anchor="middle" font-size="10.5" fill="#c2410c">Optional (Resend)</text>
+          <text x="817" y="148" text-anchor="middle" font-size="10.5" fill="#c2410c">Google Apps Script (Free)</text>
 
           <line x1="205" y1="110" x2="253" y2="110" stroke="#0a2457" stroke-width="2" marker-end="url(#arrB)"/>
           <line x1="450" y1="110" x2="498" y2="110" stroke="#0a2457" stroke-width="2" marker-end="url(#arrB)"/>
@@ -612,7 +646,7 @@
     </div>
 
     <div class="callout info">
-      <b>3 simple limits to be aware of:</b> (1) Uploaded files are limited to <b>4 MB each</b> — 2-minute videos should be shared as unlisted YouTube or Google Drive links unless extra storage is added. (2) Email reminders need an email service turned on before launch. (3) If IT prefers JAIN Google/Microsoft login instead of email + password, we can connect that after today's decision (Q6).
+      <b>3 simple limits to be aware of:</b> (1) Uploaded files are limited to <b>4 MB each</b> — 2-minute videos should be shared as unlisted YouTube or Google Drive links unless extra storage is added. (2) Google Apps Script sends up to <b>100 emails/day</b> on free Gmail (or <b>1,500/day</b> on Google Workspace) — Admin tracks daily usage automatically. (3) If IT prefers JAIN Google/Microsoft login instead of email + password, we can connect that after today's decision (Q6).
     </div>
   </section>
 </main>
