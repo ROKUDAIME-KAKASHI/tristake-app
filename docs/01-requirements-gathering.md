@@ -96,14 +96,3 @@ This document captures **what stakeholders must confirm, who does what, and what
 | **Q6** | **Authentication & email provider** | `[ ]` University SSO (Google/Microsoft) &nbsp; `[ ]` Email/password + Resend magic links | _______________ | IT / Admin |
 | **Q7** | **File size & video hosting** | `[ ]` Unlisted YouTube/Drive links (current, 4 MB uploads) &nbsp; `[ ]` Upgrade to Vercel Blob / S3 | _______________ | IT / Budget |
 | **Q8** | **Pilot cohort & go-live date** | Target batch: ___________ &nbsp; Start date: ___________ &nbsp; Faculty mentors: ___________ | _______________ | HOD |
-
----
-
-## 7. Sign-Off Block
-
-| Stakeholder | Name | Signature / Approval | Date |
-|---|---|---|---|
-| **Programme Lead / Faculty** | Shradha Mam | ______________________ | ___/___/2026 |
-| **Project Lead / Coordinator** | Jinto Johnson C | ______________________ | ___/___/2026 |
-| **Head of Department (Admin)** | ______________________ | ______________________ | ___/___/2026 |
-| **IT / Technical Representative** | ______________________ | ______________________ | ___/___/2026 |
