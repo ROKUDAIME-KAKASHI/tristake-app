@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functional Requirements — Tri-Stakeholder Family Business Project Portal | JAIN (Deemed-to-be University)</title>
+<meta name="description" content="Formal Functional Requirements Document for the JAIN (Deemed-to-be University) BBA Tri-Stakeholder Family Business Adaptive Assignment Portal.">
+<style>
+  :root {
+    --navy: #0a2457;
+    --blue: #1d4ed8;
+    --blue-mid: #2b5db8;
+    --blue-soft: #e8effc;
+    --blue-pale: #f3f7fe;
+    --sky: #0284c7;
+    --teal: #0f766e;
+    --teal-soft: #ecfdf5;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --orange: #c2410c;
+    --orange-soft: #fff7ed;
+    --purple: #6b21a8;
+    --purple-soft: #f5f3ff;
+    --ink: #172033;
+    --muted: #526079;
+    --line: #d6deeb;
+    --line-strong: #9fb2d1;
+    --bg: #eef2f7;
+    --paper: #ffffff;
+    --radius: 10px;
+    --shadow: 0 6px 24px rgba(10, 36, 87, 0.08);
+    --font: "Segoe UI", "Inter", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.58;
+    font-size: 14.5px;
+  }
+
+  /* Accessibility */
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 999;
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 2px;
+  }
+
+  /* Sticky Top Action Bar (screen only) */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(10, 36, 87, 0.96);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    border-bottom: 1px solid rgba(255,255,255,0.14);
+  }
+  .toolbar-in {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .toolbar-badge {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: rgba(255,255,255,0.16);
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { background: rgba(255,255,255,0.2); }
+  .btn.primary {
+    background: #fff;
+    color: var(--navy);
+    border-color: #fff;
+  }
+  .btn.primary:hover { background: var(--blue-soft); }
+
+  /* Layout Shell */
+  .shell {
+    max-width: 1120px;
+    margin: 22px auto 60px;
+    padding: 0 18px;
+    display: grid;
+    grid-template-columns: 245px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+
+  /* Quick Side TOC (screen only) */
+  .side-nav {
+    position: sticky;
+    top: 66px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 12px;
+    box-shadow: 0 2px 10px rgba(10,36,87,0.04);
+    max-height: calc(100vh - 86px);
+    overflow-y: auto;
+  }
+  .side-nav h2 {
+    margin: 0 8px 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .side-nav a {
+    display: block;
+    padding: 6px 8px;
+    border-radius: 6px;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .side-nav a:hover { background: var(--blue-pale); color: var(--blue); }
+  .side-nav a .rn {
+    display: inline-block;
+    width: 28px;
+    font-weight: 700;
+    color: var(--blue-mid);
+  }
+  .side-nav .sub-meta {
+    margin: 12px 8px 2px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  /* Paper Pages */
+  .doc-stream { display: flex; flex-direction: column; gap: 22px; }
+  .page {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Cover Page */
+  .cover {
+    min-height: 680px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0;
+  }
+  .cover-ribbon { width: 100%; height: 92px; display: block; }
+  .cover-body {
+    padding: 28px 54px 48px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    justify-content: center;
+    position: relative;
+  }
+  .watermark-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0.045;
+    user-select: none;
+  }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    z-index: 1;
+  }
+  .wordmark-circle {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #0b1630;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .wordmark-circle::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #facc15;
+    position: absolute;
+    top: 10px;
+    right: 11px;
+  }
+  .wordmark-text { line-height: 1; }
+  .wordmark-text .big {
+    font-size: 40px;
+    font-weight: 900;
+    color: #111827;
+    letter-spacing: 0.02em;
+  }
+  .wordmark-text .tag {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: #1f2937;
+    text-transform: uppercase;
+  }
+  .wordmark-text .tag::before {
+    content: "";
+    width: 30px;
+    height: 6px;
+    background: #111827;
+    display: inline-block;
+  }
+  .wordmark.sm .wordmark-circle { width: 30px; height: 30px; font-size: 10px; }
+  .wordmark.sm .wordmark-circle::after { width: 4px; height: 4px; top: 5px; right: 6px; }
+  .wordmark.sm .wordmark-text .big { font-size: 19px; }
+  .wordmark.sm .wordmark-text .tag { font-size: 6px; margin-top: 2px; gap: 4px; }
+  .wordmark.sm .wordmark-text .tag::before { width: 14px; height: 3px; }
+
+  .cover-title-block {
+    margin-top: 38px;
+    text-align: right;
+    position: relative;
+    z-index: 1;
+  }
+  .cover-title {
+    margin: 0;
+    font-size: clamp(26px, 3.6vw, 38px);
+    font-weight: 700;
+    line-height: 1.18;
+    color: var(--blue-mid);
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+  }
+  .cover-subtitle {
+    margin: 14px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--navy);
+  }
+  .cover-abstract {
+    margin: 34px 0 0 auto;
+    max-width: 440px;
+    text-align: right;
+    border-top: 2px solid var(--blue-soft);
+    padding-top: 14px;
+  }
+  .cover-abstract .ab-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--blue-mid);
+    margin: 0 0 4px;
+  }
+  .cover-abstract p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .cover-foot {
+    padding: 18px 54px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--blue-soft);
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  .cover-foot strong { color: var(--navy); }
+  .cover-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue-mid);
+    background: var(--blue-pale);
+    border: 1px solid #c7d9f8;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+
+  /* Inner Page Header / Footer */
+  .page-head {
+    padding: 18px 36px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #edf1f7;
+  }
+  .page-head .sec-chip {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .page-body { padding: 26px 36px 28px; }
+  .page-foot {
+    margin: 0 36px;
+    padding: 10px 0 16px;
+    border-top: 1.5px solid var(--blue-mid);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .page-foot .pg-num { font-weight: 700; color: var(--navy); }
+
+  /* Headings */
+  h2.sec-title {
+    margin: 0 0 14px;
+    font-size: 21px;
+    color: var(--blue-mid);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    line-height: 1.25;
+  }
+  h2.sec-title .roman {
+    color: var(--navy);
+    font-weight: 800;
+    min-width: 28px;
+  }
+  h3 {
+    margin: 20px 0 8px;
+    font-size: 15.5px;
+    color: var(--navy);
+  }
+  h4 {
+    margin: 14px 0 6px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 6px 0 12px; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  code {
+    font-family: var(--mono);
+    font-size: 12.2px;
+    background: #f1f5f9;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--navy);
+  }
+
+  /* Table of Contents */
+  .toc-list { list-style: none; padding: 0; margin: 14px 0 0; }
+  .toc-list li {
+    margin: 0;
+    border-bottom: 1px dotted #c5d1e5;
+  }
+  .toc-list a {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 10px 4px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 14.5px;
+  }
+  .toc-list a:hover { color: var(--blue); background: var(--blue-pale); padding-left: 8px; }
+  .toc-list .toc-rn { color: var(--navy); display: inline-block; width: 38px; font-weight: 800; }
+  .toc-list .toc-pg { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+
+  /* Callouts & Cards */
+  .callout {
+    border-left: 4px solid var(--blue-mid);
+    background: var(--blue-pale);
+    padding: 12px 16px;
+    border-radius: 0 8px 8px 0;
+    margin: 14px 0;
+    font-size: 13.8px;
+  }
+  .callout.green { border-color: var(--teal); background: var(--teal-soft); }
+  .callout.amber { border-color: #d97706; background: var(--amber-soft); }
+  .obj-statement {
+    margin: 16px 0 6px;
+    padding: 14px 18px;
+    border-radius: 8px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 14.5px;
+  }
+
+  /* Badges / Pills */
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill.ok { background: #dcfce7; color: #166534; }
+  .pill.navy { background: var(--blue-soft); color: var(--navy); }
+  .pill.warn { background: #fef3c7; color: #92400e; }
+  .pill.orange { background: #ffedd5; color: #9a3412; }
+  .pill.purple { background: #f3e8ff; color: #6b21a8; }
+  .pill.gray { background: #eef2f6; color: #475569; }
+
+  /* Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .mini-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 13px 14px;
+    background: #fafcff;
+  }
+  .mini-card h4 { margin: 0 0 5px; font-size: 13.5px; color: var(--navy); }
+  .mini-card p, .mini-card li { font-size: 13px; color: #334155; }
+  .mini-card.stu { border-top: 3px solid var(--blue); }
+  .mini-card.fac { border-top: 3px solid var(--navy); }
+  .mini-card.own { border-top: 3px solid #ea580c; }
+  .mini-card.adm { border-top: 3px solid var(--purple); }
+
+  /* Metrics strip */
+  .metrics-box {
+    margin-top: 14px;
+    border: 1px solid #c7d9f8;
+    background: var(--blue-pale);
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  .metrics-box h4 {
+    margin: 0 0 6px;
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--navy);
+  }
+  .metrics-box ul { margin: 0; font-size: 13.2px; }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; margin: 10px 0 14px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    background: var(--navy);
+    color: #fff;
+    font-weight: 600;
+    font-size: 12.2px;
+    letter-spacing: 0.02em;
+  }
+  tbody tr:nth-child(even) { background: #f8fafd; }
+
+  /* Diagrams */
+  .diagram {
+    margin: 14px 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fcfdff;
+    padding: 12px;
+    overflow-x: auto;
+  }
+  .diagram svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 640px;
+  }
+  .diagram figcaption {
+    margin-top: 8px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* Checklist inputs */
+  .opt-list label { display: block; margin-bottom: 4px; cursor: pointer; font-size: 12.5px; }
+  .opt-list input { margin-right: 5px; accent-color: var(--blue-mid); }
+  .note-in {
+    width: 100%;
+    min-width: 140px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 12.5px;
+    background: #fff;
+  }
+
+  /* Theme rows */
+  .theme-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+  .theme-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #fff;
+  }
+  .theme-item h4 { margin: 0 0 6px; font-size: 14px; color: var(--navy); }
+  .theme-item ul { margin: 0; padding-left: 18px; font-size: 12.8px; }
+
+  /* Small helpers */
+  .small { font-size: 12.5px; color: var(--muted); }
+  .reset-note { font-size: 12px; color: var(--muted); }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .kpi-tile {
+    border: 1px solid #c7d9f8;
+    background: var(--blue-pale);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .kpi-tile .kv {
+    display: block;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--navy);
+    line-height: 1.15;
+  }
+  .kpi-tile .kl {
+    display: block;
+    margin-top: 3px;
+    font-size: 11.2px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* Responsive (screen only — never collapse grids in A4 print!) */
+  @media screen and (max-width: 920px) {
+    .shell { grid-template-columns: 1fr; }
+    .side-nav { position: static; max-height: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+    .side-nav h2, .side-nav .sub-meta { grid-column: 1 / -1; }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3, .grid-2, .theme-list, .kpi-strip { grid-template-columns: 1fr; }
+    .cover-body, .cover-foot { padding-left: 24px; padding-right: 24px; }
+    .page-head, .page-body { padding-left: 20px; padding-right: 20px; }
+    .page-foot { margin: 0 20px; }
+  }
+
+  /* Print / Save as PDF — balanced 12-page university report */
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm 12mm;
+    @bottom-left {
+      content: "Family Business Project Portal – Functional Requirements · JAIN BBA";
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 8pt;
+      color: #64748b;
+      border-top: 1px solid #2b5db8;
+      padding-top: 4pt;
+    }
+    @bottom-center {
+      content: "";
+      border-top: 1px solid #2b5db8;
+      padding-top: 4pt;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #0a2457;
+      border-top: 1px solid #2b5db8;
+      padding-top: 4pt;
+      white-space: nowrap;
+      text-align: right;
+    }
+  }
+  @page :first {
+    margin: 0;
+    @bottom-left { content: none; border: none; }
+    @bottom-center { content: none; border: none; }
+    @bottom-right { content: none; border: none; }
+  }
+  @media print {
+    body { background: #fff; font-size: 10.6px; line-height: 1.44; }
+    .toolbar, .side-nav, .no-print, .page-foot { display: none !important; }
+    .shell { display: block; max-width: none; margin: 0; padding: 0; }
+    .doc-stream { display: block; }
+    .page {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      margin: 0;
+      overflow: visible;
+      break-after: auto;
+      page-break-after: auto;
+    }
+    .page.pb-after {
+      break-after: page;
+      page-break-after: always;
+    }
+    .cover {
+      min-height: 296mm;
+      height: 296mm;
+      break-after: page;
+      page-break-after: always;
+    }
+    .cover-body { padding: 24px 48px 36px; }
+    .cover-foot { padding: 16px 48px 26px; }
+    /* Remove old paired-page divider; every major section now starts cleanly and fills 78–95% of its page */
+    .page-head {
+      padding: 0 0 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .page-head .sec-chip { font-size: 9px; color: #2b5db8; }
+    .wordmark.sm .wordmark-circle { width: 22px; height: 22px; font-size: 7.5px; }
+    .wordmark.sm .wordmark-circle::after { width: 3px; height: 3px; top: 3px; right: 4px; }
+    .wordmark.sm .wordmark-text .big { font-size: 14px; }
+    .wordmark.sm .wordmark-text .tag { font-size: 4.5px; margin-top: 1px; }
+    .wordmark.sm .wordmark-text .tag::before { width: 10px; height: 2px; }
+    .page-body { padding: 2px 0 4px; }
+    h2.sec-title {
+      font-size: 16.5px;
+      margin: 0 0 8px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 12.2px;
+      margin: 10px 0 5px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h4 {
+      font-size: 11px;
+      margin: 7px 0 3px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    p, ul, ol { margin-bottom: 6px; }
+    #toc .toc-list a { padding: 9px 4px; font-size: 12.8px; }
+    #toc .toc-pg { display: inline !important; }
+    .grid-2, .theme-list { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+    .grid-3, .kpi-strip { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; }
+    .grid-4 { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 8px; }
+    .kpi-tile { padding: 9px 8px; }
+    .kpi-tile .kv { font-size: 16px; }
+    .mini-card, .theme-item { padding: 8px 10px; }
+    .callout, .metrics-box, .obj-statement { margin: 8px 0; padding: 8px 12px; }
+    .diagram {
+      margin: 6px 0 8px;
+      padding: 6px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .diagram svg {
+      min-width: 0;
+      max-height: 205px;
+      width: auto;
+      max-width: 100%;
+      margin: 0 auto;
+    }
+    #sec-1 .diagram svg { max-height: 168px; }
+    #sec-1 .theme-item { padding: 6.5px 9px; font-size: 9.8px; }
+    #sec-1 .theme-item h4 { font-size: 11px; margin-bottom: 3px; }
+    #sec-1 .theme-item ul { font-size: 9.6px; }
+    #sec-1 .obj-statement { margin: 7px 0 4px; padding: 7px 11px; font-size: 10.6px; }
+    #sec-7 table { font-size: 8.6px; line-height: 1.24; }
+    #sec-7 th, #sec-7 td { padding: 2.6px 5px; }
+    #sec-7 .tbl-wrap { margin: 4px 0 6px; }
+    #sec-7 h3 { margin: 6px 0 3px; font-size: 11.4px; }
+    #sec-7 .mini-card { padding: 5px 8px; }
+    #sec-7 .mini-card h4 { margin: 0 0 2px; font-size: 10.2px; }
+    #sec-7 .mini-card p { margin: 0 0 2px; font-size: 8.5px; }
+    #sec-7 .mini-card ul { font-size: 8.6px !important; line-height: 1.26; margin: 0; }
+    #sec-12 .grid-2 { gap: 6px; }
+    #sec-12 .mini-card { padding: 6px 8px; font-size: 9.2px; }
+    #sec-12 .mini-card h4 { font-size: 10.2px; margin-bottom: 2px; }
+    #sec-12 .mini-card ul { font-size: 9px; line-height: 1.3; margin-top: 2px !important; }
+    #sec-12 h3 { margin: 8px 0 4px; font-size: 11.4px; }
+    #sec-12 table { font-size: 8.8px; }
+    #sec-12 th, #sec-12 td { padding: 4px 5.5px; line-height: 1.3; }
+    #sec-12 .opt-list { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+    #sec-12 .opt-list label { display: inline-flex; align-items: center; margin: 0; font-size: 8.6px; white-space: nowrap; }
+    #sec-12 .opt-list input { margin-right: 3px; transform: scale(0.88); }
+    #sec-12 input.note-in { font-size: 8.8px; min-width: 0; }
+    .diagram figcaption { margin-top: 3px; font-size: 9px; }
+    table { font-size: 9.8px; break-inside: auto; page-break-inside: auto; }
+    thead { display: table-header-group; }
+    th, td { padding: 4.5px 6.5px; }
+    tr, .mini-card, .theme-item, .callout, .metrics-box, .obj-statement, .kpi-tile {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    th { background: #0a2457 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pill, .callout, .metrics-box, .kpi-tile, .cover-ribbon, .wordmark-circle { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    input.note-in { border: none; border-bottom: 1px solid #94a3b8; border-radius: 0; padding: 2px 0; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="toolbar" role="banner">
+  <div class="toolbar-in">
+    <div class="toolbar-title">
+      <span class="toolbar-badge">FRD v1.0</span>
+      <span>JAIN BBA · Family Business Project Portal — Functional Requirements</span>
+    </div>
+    <div class="toolbar-actions">
+      <a class="btn" href="#toc">Contents</a>
+      <button type="button" class="btn" id="clearNotesBtn">Clear Notes</button>
+      <button type="button" class="btn primary" id="printBtn">Save / Print as PDF</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- Screen-only Quick Navigation -->
+  <nav class="side-nav" aria-label="Document sections">
+    <h2>Contents</h2>
+    <a href="#sec-intro"><span class="rn">Intro</span>Purpose &amp; Scope</a>
+    <a href="#sec-1"><span class="rn">I.</span>Broad Objectives</a>
+    <a href="#sec-2"><span class="rn">II.</span>Student Journey</a>
+    <a href="#sec-3"><span class="rn">III.</span>Faculty Journey</a>
+    <a href="#sec-4"><span class="rn">IV.</span>Business Owner Journey</a>
+    <a href="#sec-5"><span class="rn">V.</span>Admin / HOD Journey</a>
+    <a href="#sec-6"><span class="rn">VI.</span>Onboarding &amp; Setup</a>
+    <a href="#sec-7"><span class="rn">VII.</span>14-Week Execution</a>
+    <a href="#sec-8"><span class="rn">VIII.</span>Assessment &amp; Post-Project</a>
+    <a href="#sec-9"><span class="rn">IX.</span>Support &amp; Governance</a>
+    <a href="#sec-10"><span class="rn">X.</span>Tech Stack &amp; Pricing</a>
+    <a href="#sec-11"><span class="rn">XI.</span>Security &amp; Error Handling</a>
+    <a href="#sec-12"><span class="rn">XII.</span>Checklist &amp; Q1–Q8</a>
+    <div class="sub-meta">
+      <b>Tip:</b> Click <b>Save / Print as PDF</b> for an A4 booklet layout.<br>
+      Checkboxes &amp; notes auto-save in this browser.
+    </div>
+  </nav>
+
+  <main id="main-content" class="doc-stream">
+
+    <!-- ==================== COVER PAGE ==================== -->
+    <section class="page cover" aria-label="Cover Page">
+      <svg class="cover-ribbon" viewBox="0 0 1200 130" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="0,0 1200,0 1200,98 0,58" fill="#bfdbfe" opacity="0.65"/>
+        <polygon points="0,0 1200,0 1200,66 0,108" fill="#60a5fa" opacity="0.55"/>
+        <polygon points="280,0 1200,0 1200,82" fill="#2563eb" opacity="0.48"/>
+        <line x1="0" y1="122" x2="1200" y2="28" stroke="#94a3b8" stroke-width="1.5" opacity="0.6"/>
+      </svg>
+
+      <div class="cover-body">
+        <div class="watermark-bg" aria-hidden="true">
+          <div style="font-size:150px;font-weight:900;letter-spacing:0.06em;color:#0a2457;">JAIN</div>
+        </div>
+
+        <div class="wordmark">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text">
+            <div class="big">JAIN</div>
+            <div class="tag">Deemed-to-be University</div>
+          </div>
+        </div>
+
+        <div class="cover-title-block">
+          <h1 class="cover-title">Digital Readiness –<br>Functional Requirements</h1>
+          <p class="cover-subtitle">Tri-Stakeholder Family Business Adaptive Assignment Portal</p>
+          <div class="cover-abstract">
+            <p class="ab-label">Abstract</p>
+            <p>End-to-end functional requirements, stakeholder digital journeys, workflows, security standards, technical prerequisites, and open decisions for deploying the 14-week live business project portal across the BBA Programme.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-foot">
+        <div><strong>BBA Programme · Office of Academics</strong> (Lalbagh Campus · January 2027)</div>
+        <span class="cover-status">Prepared for Chief Academic Officer &amp; Stakeholders</span>
+      </div>
+    </section>
+
+    <!-- ==================== INTRO & PURPOSE ==================== -->
+    <section class="page pb-after" id="sec-intro" aria-labelledby="h-intro">
+      <div class="page-head">
+        <span class="sec-chip">Executive Overview</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-intro">Document Purpose &amp; Scope</h2>
+        <p>This document serves as a comprehensive guide to the functional and technical requirements of the <strong>Tri-Stakeholder Family Business Adaptive Assignment Portal</strong> at JAIN (Deemed-to-be University). It provides an end-to-end overview of how students, faculty mentors, family business owners, and programme administrators collaborate across a 14-week live business assignment.</p>
+        <p>The requirements herein capture both the <strong>current implemented state</strong> (already built and live for pilot review) and the <strong>optional future extensions</strong> available as the university refines academic policies, IT integrations, and cohort scale. As priorities evolve across semesters, stakeholders should anticipate adjustments in scope, features, or workflows — accounting for a natural variability of approximately <strong>15–20%</strong>.</p>
+        <p>The intent of this document is to foster a transparent, collaborative alignment across academic leadership, faculty mentors, IT administrators, and legal/compliance teams before final institutional setup (official domain, SSO/email accounts, roster onboarding, and pilot launch).</p>
+
+        <h3>Document Control &amp; Key Policy Summary</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr><th>Item</th><th>Detail</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>Programme / Unit</b></td><td>BBA Programme — JAIN (Deemed-to-be University), Lalbagh Campus</td></tr>
+              <tr><td><b>Academic Leadership</b></td><td>Shradha Mam, Chief Academic Officer · Head of Department (HOD) · Faculty Mentors</td></tr>
+              <tr><td><b>Document Version</b></td><td>Version 1.0 (Aligned to Application Schema v5 · January 2027)</td></tr>
+              <tr><td><b>Policy Baseline (Confirmed 30 Dec 2026)</b></td><td>
+                <ol style="margin:2px 0 0;padding-left:18px;">
+                  <li><b>Assessment authority:</b> Business owners <b>validate learning outcomes only</b> (advisory, 0 marks). Faculty awards <b>all 100/100 marks</b>.</li>
+                  <li><b>Voluntary opt-in:</b> No compulsion on families. Non-opting students take the <b>Standard / Alternate Track</b> with owner steps skipped automatically.</li>
+                  <li><b>Multiple problems:</b> A student may work on multiple problems; each student–problem statement must be unique (cohort peer duplicates trigger faculty warnings).</li>
+                </ol>
+              </td></tr>
+              <tr><td><b>Companion Pack</b></td><td>Plain-English Meeting Pack (<code>docs/stakeholder-package.html</code>) &amp; Markdown Source Docs (<code>docs/01–03*.md</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Stakeholder Roles at a Glance</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Role</th><th>Primary Responsibility</th><th>Access &amp; Marks Authority</th></tr></thead>
+            <tbody>
+              <tr><td><b>Student</b></td><td>Selects track, proposes unique problem(s), uploads primary evidence, dossier, video pitch &amp; reflection.</td><td>Own project(s) only; marks hidden until released.</td></tr>
+              <tr><td><b>Faculty Mentor</b></td><td>Approves Week 2 scope, audits Week 7 data, manages extensions, appeals &amp; final grading.</td><td>Assigned students; awards <b>all 100/100 marks</b>.</td></tr>
+              <tr><td><b>Business Owner (Family)</b></td><td>Optional collaborator: signs digital NDA, observes Week 10 pilot, validates learning outcomes &amp; endorses.</td><td>Linked student only; <b>0 marks</b> (advisory only).</td></tr>
+              <tr><td><b>Admin / HOD</b></td><td>Configures cohort dates, CSV bulk roster, pairings, analytics, calibration &amp; email quota tracking.</td><td>Institution-wide oversight &amp; audit exports.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout green">
+          <b>Accessibility &amp; Print Readiness:</b> This document uses high-contrast typography, semantic headings, keyboard-friendly navigation, labelled vector diagrams, and responsive layouts. Use <b>Save / Print as PDF</b> in the top bar for a balanced 15-page A4 report booklet.
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 2</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== TABLE OF CONTENTS ==================== -->
+    <section class="page pb-after" id="toc" aria-labelledby="h-toc">
+      <div class="page-head">
+        <span class="sec-chip">Table of Contents</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-toc">Table of Contents</h2>
+        <p class="small">Select any section below to jump directly to it (screen view) or follow the page numbers below in the printed A4 report.</p>
+        <ol class="toc-list">
+          <li><a href="#sec-1"><span><span class="toc-rn">I.</span>Broad Objectives of Technology Enablement (5 Core Themes)</span><span class="toc-pg">p. 4</span></a></li>
+          <li><a href="#sec-2"><span><span class="toc-rn">II.</span>Student Digital Journey</span><span class="toc-pg">p. 5</span></a></li>
+          <li><a href="#sec-3"><span><span class="toc-rn">III.</span>Faculty Mentor Digital Journey</span><span class="toc-pg">p. 6</span></a></li>
+          <li><a href="#sec-4"><span><span class="toc-rn">IV.</span>Business Owner / Family Digital Journey</span><span class="toc-pg">p. 7</span></a></li>
+          <li><a href="#sec-5"><span><span class="toc-rn">V.</span>Admin / HOD Digital Journey</span><span class="toc-pg">p. 8</span></a></li>
+          <li><a href="#sec-6"><span><span class="toc-rn">VI.</span>Onboarding, Registration &amp; Problem Setup Process</span><span class="toc-pg">p. 9</span></a></li>
+          <li><a href="#sec-7"><span><span class="toc-rn">VII.</span>14-Week Project Execution &amp; Evidence Management</span><span class="toc-pg">p. 10</span></a></li>
+          <li><a href="#sec-8"><span><span class="toc-rn">VIII.</span>Assessment, Outcome Validation &amp; Post-Project Phase</span><span class="toc-pg">p. 11</span></a></li>
+          <li><a href="#sec-9"><span><span class="toc-rn">IX.</span>Support, Communication &amp; Governance</span><span class="toc-pg">p. 12</span></a></li>
+          <li><a href="#sec-10"><span><span class="toc-rn">X.</span>Technical Prerequisites, Software Stack &amp; Cost Summary</span><span class="toc-pg">p. 13</span></a></li>
+          <li><a href="#sec-11"><span><span class="toc-rn">XI.</span>Error Handling, Security &amp; Compliance Matrix</span><span class="toc-pg">p. 14</span></a></li>
+          <li><a href="#sec-12"><span><span class="toc-rn">XII.</span>Requirements Gathering Checklist &amp; Open Decisions (Q1–Q8)</span><span class="toc-pg">p. 15</span></a></li>
+        </ol>
+
+        <h3>Programme Snapshot (At a Glance)</h3>
+        <div class="kpi-strip">
+          <div class="kpi-tile"><span class="kv">14 Weeks</span><span class="kl">Structured live-project cycle</span></div>
+          <div class="kpi-tile"><span class="kv">4 Roles</span><span class="kl">Student · Faculty · Owner · Admin</span></div>
+          <div class="kpi-tile"><span class="kv">9 Touchpoints</span><span class="kl">Owner steps skipped on Standard</span></div>
+          <div class="kpi-tile"><span class="kv">100 / 100</span><span class="kl">Marks awarded by Faculty only</span></div>
+          <div class="kpi-tile"><span class="kv">0 Marks</span><span class="kl">Owner validates outcomes only</span></div>
+          <div class="kpi-tile"><span class="kv">₹0 / mo</span><span class="kl">Estimated cost for pilot batch</span></div>
+        </div>
+
+        <h3>Quick Status Legend Used Throughout</h3>
+        <div class="grid-3" style="margin-top:8px;">
+          <div class="mini-card">
+            <span class="pill ok">Implemented</span>
+            <p style="margin-top:6px;">Already built, tested (9/9 API suite), and available in the current portal today.</p>
+          </div>
+          <div class="mini-card">
+            <span class="pill warn">Needs Decision</span>
+            <p style="margin-top:6px;">Requires academic, IT, or legal confirmation during stakeholder alignment (see Section XII).</p>
+          </div>
+          <div class="mini-card">
+            <span class="pill gray">Optional / Future</span>
+            <p style="margin-top:6px;">Available upgrade path if scale, budget, or university IT policy requires it later.</p>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top:14px;">
+          <b>Recommended Reading Flow:</b> Academic leadership (CAO / HOD) can focus on <b>Sections I, IV, VIII &amp; XII</b>. Faculty mentors should review <b>II, III, VII &amp; VIII</b>. University IT &amp; Legal teams should review <b>VI, IX, X &amp; XI</b>.
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 3</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== I. BROAD OBJECTIVES ==================== -->
+    <section class="page pb-after" id="sec-1" aria-labelledby="h-sec1">
+      <div class="page-head">
+        <span class="sec-chip">Section I · Broad Objectives</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec1"><span class="roman">I.</span>Broad Objectives of Technology Enablement</h2>
+        <p>Replacing generic textbook essays with a <strong>14-week live business assignment</strong> requires a platform that keeps three very different groups aligned — students, faculty mentors, and busy family business owners — while giving programme leaders full oversight.</p>
+        <p>Mirroring JAIN University’s digital readiness framework, this system is built around <strong>five core themes</strong>:</p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 285" role="img" aria-labelledby="diag1-t diag1-d">
+            <title id="diag1-t">Five Core Themes of Technology Enablement</title>
+            <desc id="diag1-d">Central portal hub connected to five pillars: Flexibility, Light but Tight Control, Superior UI/UX and Service, Data Management and Analytics, and Integrative.</desc>
+            <!-- Connector spokes -->
+            <line x1="460" y1="142" x2="155" y2="62" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,4"/>
+            <line x1="460" y1="142" x2="155" y2="222" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,4"/>
+            <line x1="460" y1="142" x2="460" y2="236" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,4"/>
+            <line x1="460" y1="142" x2="765" y2="62" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,4"/>
+            <line x1="460" y1="142" x2="765" y2="222" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5,4"/>
+
+            <!-- Hub -->
+            <circle cx="460" cy="142" r="56" fill="#0a2457"/>
+            <circle cx="460" cy="142" r="48" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2"/>
+            <text x="460" y="136" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Tri-Stakeholder</text>
+            <text x="460" y="154" text-anchor="middle" fill="#dbeafe" font-size="11.5" font-weight="600">Project Portal</text>
+
+            <!-- 1. Flexibility -->
+            <rect x="20" y="18" width="265" height="90" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <circle cx="48" cy="46" r="14" fill="#2563eb"/>
+            <text x="48" y="51" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">1</text>
+            <text x="72" y="51" fill="#0a2457" font-size="14" font-weight="700">Flexibility</text>
+            <text x="34" y="73" fill="#334155" font-size="11.5">• Opt-in tracks &amp; 3 access tiers</text>
+            <text x="34" y="90" fill="#334155" font-size="11.5">• Multi-problem support &amp; term configs</text>
+
+            <!-- 2. Light but Tight Control -->
+            <rect x="20" y="176" width="265" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <circle cx="48" cy="204" r="14" fill="#d97706"/>
+            <text x="48" y="209" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">2</text>
+            <text x="72" y="209" fill="#92400e" font-size="14" font-weight="700">Light but Tight Control</text>
+            <text x="34" y="231" fill="#334155" font-size="11.5">• Strict role-based access &amp; NDA gate</text>
+            <text x="34" y="248" fill="#334155" font-size="11.5">• Faculty-only marks &amp; grade lock/release</text>
+
+            <!-- 3. Superior UI/UX -->
+            <rect x="635" y="18" width="265" height="90" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+            <circle cx="663" cy="46" r="14" fill="#ea580c"/>
+            <text x="663" y="51" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3</text>
+            <text x="687" y="51" fill="#9a3412" font-size="14" font-weight="700">Superior UI/UX &amp; Service</text>
+            <text x="649" y="73" fill="#334155" font-size="11.5">• Clean single Portal layout (mobile-ready)</text>
+            <text x="649" y="90" fill="#334155" font-size="11.5">• Passwordless magic links for parents</text>
+
+            <!-- 4. Data & Analytics -->
+            <rect x="635" y="176" width="265" height="90" rx="10" fill="#ecfdf5" stroke="#0f766e" stroke-width="2"/>
+            <circle cx="663" cy="204" r="14" fill="#0f766e"/>
+            <text x="663" y="209" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">4</text>
+            <text x="687" y="209" fill="#115e59" font-size="14" font-weight="700">Data &amp; Analytics</text>
+            <text x="649" y="231" fill="#334155" font-size="11.5">• Funnel, grade bands &amp; calibration charts</text>
+            <text x="649" y="248" fill="#334155" font-size="11.5">• CSV, JSON &amp; printable PDF exports</text>
+
+            <!-- 5. Integrative -->
+            <rect x="330" y="218" width="260" height="58" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+            <circle cx="356" cy="247" r="13" fill="#7c3aed"/>
+            <text x="356" y="252" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">5</text>
+            <text x="378" y="243" fill="#5b21b6" font-size="13.5" font-weight="700">Integrative Ecosystem</text>
+            <text x="378" y="260" fill="#334155" font-size="11.2">All 4 roles · Email · Calendar · SSO-ready</text>
+          </svg>
+          <figcaption>Figure 1: Five core enablement pillars guiding the Family Business Project Portal.</figcaption>
+        </figure>
+
+        <div class="theme-list">
+          <div class="theme-item">
+            <h4>1. Flexibility</h4>
+            <ul>
+              <li><b>Structural adaptability:</b> Supports multiple cohorts, sections, domains, and both voluntary tracks (Family Business vs Standard).</li>
+              <li><b>Policy responsiveness:</b> Admin can update cohort dates, extensions, and pairings without code changes.</li>
+              <li><b>Low-friction scaling:</b> Lightweight Node.js stack runs smoothly on free tiers for pilot and scales seamlessly to full batches.</li>
+            </ul>
+          </div>
+          <div class="theme-item">
+            <h4>2. Light but Tight Control</h4>
+            <ul>
+              <li><b>Role-based access:</b> Strict data isolation across Student, Faculty, Business Owner, and Admin/HOD accounts.</li>
+              <li><b>Maker-checker flow:</b> Student pitches → Faculty approves → Owner validates outcomes → Faculty locks/releases grades.</li>
+              <li><b>Data security &amp; privacy:</b> Masked financial data rules, digital NDA consent, encrypted sessions, and full audit logs.</li>
+            </ul>
+          </div>
+          <div class="theme-item">
+            <h4>3. Superior UI/UX &amp; Service</h4>
+            <ul>
+              <li><b>Intuitive Portal interface:</b> Unified Option 2 (Portal) design works cleanly on laptops, tablets, and phones (PWA-ready).</li>
+              <li><b>Minimal clicks:</b> Draft autosave, quick keyboard palette (<code>Ctrl+K</code>), and one-click owner magic links.</li>
+              <li><b>Accessible design:</b> High contrast, clear role indicators, plain-English labels, and print-ready reports.</li>
+            </ul>
+          </div>
+          <div class="theme-item">
+            <h4>4. Efficient Data Management &amp; Analytics</h4>
+            <ul>
+              <li><b>Multi-format retrieval:</b> CSV audit &amp; roster exports (formula-safe), GDPR JSON export, <code>.ics</code> calendar, and PDF print reports.</li>
+              <li><b>Visual dashboards:</b> Touchpoint completion funnel, grade band distribution, domain mix, overdue counts, and email usage tracker.</li>
+              <li><b>Calibration insight:</b> Compares average marks across faculty mentors and flags owner-vs-faculty alignment mismatches.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="theme-item" style="margin-top:14px;">
+          <h4>5. Integrative</h4>
+          <p style="font-size:13px;margin:0;">Connects every stakeholder journey in one platform — linking academic administration (cohorts, pairings, CSV imports), classroom mentorship, real business operations, automated email delivery (Google Apps Script / Resend), external media links (YouTube/Loom/Vimeo/Drive), and future university ERP/SSO integration.</p>
+        </div>
+
+        <div class="obj-statement">
+          Objective Statement: Deliver a flexible, secure, and integrated live-project platform that enables decentralized mentorship, simple stakeholder UX, transparent analytics, and fair faculty-governed assessment across the BBA cohort.
+        </div>
+        <p class="small" style="margin-top:8px;"><i>Note: The five themes above serve as the evaluation benchmark for any future university IT, vendor, or database decisions (e.g. Turso vs MongoDB Atlas, SSO, or object storage).</i></p>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 4</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== II. STUDENT DIGITAL JOURNEY ==================== -->
+    <section class="page pb-after" id="sec-2" aria-labelledby="h-sec2">
+      <div class="page-head">
+        <span class="sec-chip">Section II · Student Digital Journey</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec2"><span class="roman">II.</span>Student Digital Journey</h2>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 265" role="img" aria-labelledby="diag2-t diag2-d">
+            <title id="diag2-t">Student Digital Journey Touchpoint Map</title>
+            <desc id="diag2-d">Five stages in the student lifecycle from sign-in and track opt-in through problem setup, 14-week evidence, defence and dossier, and results and appeals.</desc>
+            <!-- Top root -->
+            <rect x="355" y="10" width="210" height="36" rx="18" fill="#0a2457"/>
+            <text x="460" y="33" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">Student Digital Journey</text>
+            <line x1="460" y1="46" x2="460" y2="70" stroke="#475569" stroke-width="2"/>
+            <line x1="95" y1="70" x2="825" y2="70" stroke="#475569" stroke-width="2"/>
+
+            <!-- Columns -->
+            <g font-size="10.5" text-anchor="middle">
+              <!-- Col 1 -->
+              <line x1="95" y1="70" x2="95" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="16" y="86" width="158" height="38" rx="6" fill="#1565c0"/>
+              <text x="95" y="109" fill="#fff" font-weight="700">1. Sign-In &amp; Track</text>
+              <line x1="95" y1="124" x2="95" y2="138" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="16" y="138" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="95" y="159" fill="#0a2457">Email + Password Login</text>
+              <line x1="95" y1="172" x2="95" y2="184" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="16" y="184" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="95" y="205" fill="#0a2457">First-Login Password Reset</text>
+              <line x1="95" y1="218" x2="95" y2="230" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="16" y="230" width="158" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="95" y="248" fill="#334155">Opt-In: Family / Standard</text>
+
+              <!-- Col 2 -->
+              <line x1="277" y1="70" x2="277" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="198" y="86" width="158" height="38" rx="6" fill="#1565c0"/>
+              <text x="277" y="109" fill="#fff" font-weight="700">2. Problem Setup</text>
+              <line x1="277" y1="124" x2="277" y2="138" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="198" y="138" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="277" y="159" fill="#0a2457">Unique Title &amp; Domain</text>
+              <line x1="277" y1="172" x2="277" y2="184" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="198" y="184" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="277" y="205" fill="#0a2457">Select Tier 1 / 2 / 3</text>
+              <line x1="277" y1="218" x2="277" y2="230" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="198" y="230" width="158" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="277" y="248" fill="#334155">Add 2+ Problems (Optional)</text>
+
+              <!-- Col 3 -->
+              <line x1="460" y1="70" x2="460" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="381" y="86" width="158" height="38" rx="6" fill="#1565c0"/>
+              <text x="460" y="109" fill="#fff" font-weight="700">3. Weeks 1–10 Work</text>
+              <line x1="460" y1="124" x2="460" y2="138" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="381" y="138" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="460" y="159" fill="#0a2457">Baseline Self-Ratings (W1)</text>
+              <line x1="460" y1="172" x2="460" y2="184" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="381" y="184" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="460" y="205" fill="#0a2457">Revision History &amp; Autosave</text>
+              <line x1="460" y1="218" x2="460" y2="230" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="381" y="230" width="158" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="460" y="248" fill="#334155">Mid-Point Proof Uploads (W7)</text>
+
+              <!-- Col 4 -->
+              <line x1="642" y1="70" x2="642" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="563" y="86" width="158" height="38" rx="6" fill="#1565c0"/>
+              <text x="642" y="109" fill="#fff" font-weight="700">4. Dossier &amp; Defence</text>
+              <line x1="642" y1="124" x2="642" y2="138" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="563" y="138" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="642" y="159" fill="#0a2457">14-Item Checklist &amp; Links</text>
+              <line x1="642" y1="172" x2="642" y2="184" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="563" y="184" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="642" y="205" fill="#0a2457">150-Word Reflection</text>
+              <line x1="642" y1="218" x2="642" y2="230" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="563" y="230" width="158" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="642" y="248" fill="#334155">2-Min Video + Handover Brief</text>
+
+              <!-- Col 5 -->
+              <line x1="825" y1="70" x2="825" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="746" y="86" width="158" height="38" rx="6" fill="#1565c0"/>
+              <text x="825" y="109" fill="#fff" font-weight="700">5. Results &amp; Export</text>
+              <line x1="825" y1="124" x2="825" y2="138" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="746" y="138" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="825" y="159" fill="#0a2457">View Marks After Release</text>
+              <line x1="825" y1="172" x2="825" y2="184" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="746" y="184" width="158" height="34" rx="5" fill="#e8effc" stroke="#93c5fd"/>
+              <text x="825" y="205" fill="#0a2457">File Grade Appeal (Optional)</text>
+              <line x1="825" y1="218" x2="825" y2="230" stroke="#94a3b8" stroke-width="1.5"/>
+              <rect x="746" y="230" width="158" height="28" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="825" y="248" fill="#334155">PDF Report &amp; JSON Export</text>
+            </g>
+          </svg>
+          <figcaption>Figure 2: End-to-end digital touchpoints in the Student Journey.</figcaption>
+        </figure>
+
+        <h3>1. Overview &amp; Objectives</h3>
+        <p>Students experience a guided 14-week journey that turns classroom theory into documented business impact. Every task is sequenced clearly so students know what is due next, what feedback they received, and how their competencies are progressing — without exposing classmates' files or unreleased marks.</p>
+        <ul>
+          <li>Give students a safe, structured choice between the <b>Family Business track</b> (voluntary) and <b>Standard track</b>.</li>
+          <li>Allow ambitious students to pursue <b>more than one unique problem</b> using a project switcher inside one portal.</li>
+          <li>Capture verifiable primary evidence (Tally/Excel summaries, photos, SOPs, interviews) rather than generic essays.</li>
+          <li>Provide clear transparency after grade release, including a formal appeal option and downloadable portfolio report.</li>
+        </ul>
+
+        <h3>2. Core Functional Touchpoints</h3>
+        <div class="grid-2">
+          <div class="mini-card stu">
+            <h4>Registration, Track &amp; Problem Setup</h4>
+            <ul>
+              <li>Self-service password reset on first login (server-enforced). <span class="pill ok">Live</span></li>
+              <li><b>+ New problem</b> button to create additional problem statements. <span class="pill ok">Live</span></li>
+              <li>Automatic duplicate title rejection (<code>409</code>) per student. <span class="pill ok">Live</span></li>
+              <li>Proposal revision history saved on every edit before faculty approval. <span class="pill ok">Live</span></li>
+            </ul>
+          </div>
+          <div class="mini-card stu">
+            <h4>Execution, Portfolio &amp; Results</h4>
+            <ul>
+              <li>Upload masked evidence files (PDF/Office/images, up to 4 MB). <span class="pill ok">Live</span></li>
+              <li>Dossier editor with live 150-word reflection counter, embedded video pitch (YouTube/Loom/Vimeo), and <code>scale / tweak / kill</code> handover decision. <span class="pill ok">Live</span></li>
+              <li>Faculty marks &amp; Week 14 ratings stay hidden until formal release. <span class="pill ok">Live</span></li>
+              <li>Download <code>.ics</code> calendar, print summary PDF, and GDPR JSON data copy. <span class="pill ok">Live</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="metrics-box">
+          <h4>Key Digital Readiness Metrics (Student)</h4>
+          <ul>
+            <li>Percentage of students completing Week 2 pitch &amp; Week 7 mid-point check-in on time.</li>
+            <li>Average number of evidence artefacts uploaded per completed project.</li>
+            <li>Share of students completing the 150-word reflection and 120-second video pitch before Week 14.</li>
+            <li>Post-release appeal rate and turnaround time for resolution.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 4</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== III. FACULTY DIGITAL JOURNEY ==================== -->
+    <section class="page pb-after" id="sec-3" aria-labelledby="h-sec3">
+      <div class="page-head">
+        <span class="sec-chip">Section III · Faculty Mentor Digital Journey</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec3"><span class="roman">III.</span>Faculty Mentor Digital Journey</h2>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 250" role="img" aria-labelledby="diag3-t diag3-d">
+            <title id="diag3-t">Faculty Mentor Digital Journey Touchpoint Map</title>
+            <desc id="diag3-d">Four columns mapping faculty mentor responsibilities: Cohort Dashboard, Scope and Mid-Point Audit, Rubric Grading and Validation Review, and Release and Appeals.</desc>
+            <rect x="350" y="10" width="220" height="36" rx="18" fill="#0a2457"/>
+            <text x="460" y="33" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">Faculty Mentor Journey</text>
+            <line x1="460" y1="46" x2="460" y2="68" stroke="#475569" stroke-width="2"/>
+            <line x1="120" y1="68" x2="800" y2="68" stroke="#475569" stroke-width="2"/>
+
+            <g font-size="10.8" text-anchor="middle">
+              <!-- Col 1 -->
+              <line x1="120" y1="68" x2="120" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="22" y="86" width="196" height="38" rx="6" fill="#0a2457"/>
+              <text x="120" y="109" fill="#fff" font-weight="700">1. Roster &amp; Alerts</text>
+              <rect x="22" y="138" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="120" y="158" fill="#0a2457">View Assigned Students Only</text>
+              <rect x="22" y="178" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="120" y="198" fill="#0a2457">Peer Duplicate Title Warnings</text>
+              <rect x="22" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="120" y="235" fill="#334155">Grant Deadline Extensions</text>
+
+              <!-- Col 2 -->
+              <line x1="346" y1="68" x2="346" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="248" y="86" width="196" height="38" rx="6" fill="#0a2457"/>
+              <text x="346" y="109" fill="#fff" font-weight="700">2. Scope &amp; Audit</text>
+              <rect x="248" y="138" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="346" y="158" fill="#0a2457">Approve / Request Changes (W2)</text>
+              <rect x="248" y="178" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="346" y="198" fill="#0a2457">Review Proposal Revisions</text>
+              <rect x="248" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="346" y="235" fill="#334155">Framework &amp; Data Audit (W7)</text>
+
+              <!-- Col 3 -->
+              <line x1="573" y1="68" x2="573" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="475" y="86" width="196" height="38" rx="6" fill="#0a2457"/>
+              <text x="573" y="109" fill="#fff" font-weight="700">3. Grade (100 Marks)</text>
+              <rect x="475" y="138" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="573" y="158" fill="#0a2457">Score All 5 Criteria (r1–r5)</text>
+              <rect x="475" y="178" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="573" y="198" fill="#0a2457">Check Owner Validation Alert</text>
+              <rect x="475" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="573" y="235" fill="#334155">Upload Annotated Feedback</text>
+
+              <!-- Col 4 -->
+              <line x1="800" y1="68" x2="800" y2="86" stroke="#475569" stroke-width="2"/>
+              <rect x="702" y="86" width="196" height="38" rx="6" fill="#0a2457"/>
+              <text x="800" y="109" fill="#fff" font-weight="700">4. Lock, Release &amp; Appeal</text>
+              <rect x="702" y="138" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="800" y="158" fill="#0a2457">Lock Final Grades</text>
+              <rect x="702" y="178" width="196" height="32" rx="5" fill="#f0f4fb" stroke="#c7d6f0"/>
+              <text x="800" y="198" fill="#0a2457">Release to Student &amp; Owner</text>
+              <rect x="702" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="800" y="235" fill="#334155">Resolve Grade Appeals</text>
+            </g>
+          </svg>
+          <figcaption>Figure 3: Faculty Mentor workflow from Week 2 approval through final grading and appeals.</figcaption>
+        </figure>
+
+        <h3>1. Overview &amp; Objectives</h3>
+        <p>Faculty mentors retain <strong>100% academic grading authority</strong> while spending less time chasing spreadsheets and WhatsApp messages. The portal highlights overdue students, flags potential duplicate project ideas across the cohort, and surfaces the business owner's advisory validation alongside faculty marks.</p>
+
+        <h3>2. Core Functional Touchpoints</h3>
+        <ul>
+          <li><b>Scope &amp; change control (Week 2):</b> Approve a student pitch or send it back with targeted revision notes. Every prior version remains visible for audit. <span class="pill ok">Live</span></li>
+          <li><b>Mid-point audit (Week 7):</b> Verify that frameworks are properly adapted to real MSME data and upload annotated faculty feedback documents. <span class="pill ok">Live</span></li>
+          <li><b>Deadline extensions:</b> Grant individual per-student extensions with a mandatory logged reason so late exceptions remain transparent. <span class="pill ok">Live</span></li>
+          <li><b>Full 100-mark rubric grading (Week 14):</b> Score all five rubric criteria (<code>r1</code>–<code>r5</code>), enter Week 14 competency ratings, and review owner outcome validation. Automatic <b>alignment alerts</b> appear when owner validation sharply conflicts with faculty scores. <span class="pill ok">Live</span></li>
+          <li><b>Lock, release &amp; appeals:</b> Marks move safely from <i>Open</i> → <i>Locked</i> → <i>Released</i>. Post-release appeals can be reviewed, updated, and documented cleanly. <span class="pill ok">Live</span></li>
+          <li><b>Duplicate peer detection:</b> Warned automatically if two different students submit matching problem statements in the same cohort. <span class="pill ok">Live</span></li>
+        </ul>
+
+        <div class="metrics-box">
+          <h4>Key Digital Readiness Metrics (Faculty Mentor)</h4>
+          <ul>
+            <li>Percentage of assigned pitches approved or returned within SLA (e.g. 5 working days).</li>
+            <li>On-time completion of Week 7 audits and Week 14 grading lock/release.</li>
+            <li>Inter-mentor grading variance (tracked automatically in the Admin Calibration table).</li>
+            <li>Alignment alert review rate and average appeal resolution time.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 5</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== IV. BUSINESS OWNER JOURNEY ==================== -->
+    <section class="page pb-after" id="sec-4" aria-labelledby="h-sec4">
+      <div class="page-head">
+        <span class="sec-chip">Section IV · Business Owner Digital Journey</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec4"><span class="roman">IV.</span>Business Owner / Family Digital Journey</h2>
+
+        <div class="callout amber">
+          <b>Voluntary &amp; Advisory Role Only:</b> Participation on the Family Business track is strictly <b>opt-in</b> (no compulsion). Business owners never award marks — they provide practical context, signed data permission, pilot observation, and <b>learning outcome validation</b> to inform the faculty mentor.
+        </div>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 230" role="img" aria-labelledby="diag4-t diag4-d">
+            <title id="diag4-t">Business Owner Digital Journey</title>
+            <desc id="diag4-d">Four simple touchpoints for family business owners: one-time magic link sign-in, NDA and budget consent, Week 10 pilot observation, and Week 14 outcome validation plus signed endorsement.</desc>
+            <rect x="340" y="10" width="240" height="36" rx="18" fill="#c2410c"/>
+            <text x="460" y="33" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">Business Owner Journey (Opt-In)</text>
+            <line x1="460" y1="46" x2="460" y2="68" stroke="#c2410c" stroke-width="2"/>
+            <line x1="120" y1="68" x2="800" y2="68" stroke="#c2410c" stroke-width="2"/>
+
+            <g font-size="10.8" text-anchor="middle">
+              <line x1="120" y1="68" x2="120" y2="86" stroke="#c2410c" stroke-width="2"/>
+              <rect x="22" y="86" width="196" height="40" rx="6" fill="#ea580c"/>
+              <text x="120" y="110" fill="#fff" font-weight="700">1. Magic Link Sign-In</text>
+              <rect x="22" y="140" width="196" height="34" rx="5" fill="#fff7ed" stroke="#fdba74"/>
+              <text x="120" y="161" fill="#7c2d12">Email Link (30-Min, One-Time)</text>
+              <rect x="22" y="182" width="196" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="120" y="201" fill="#334155">No Password to Remember</text>
+
+              <line x1="346" y1="68" x2="346" y2="86" stroke="#c2410c" stroke-width="2"/>
+              <rect x="248" y="86" width="196" height="40" rx="6" fill="#ea580c"/>
+              <text x="346" y="110" fill="#fff" font-weight="700">2. NDA &amp; Budget (W2)</text>
+              <rect x="248" y="140" width="196" height="34" rx="5" fill="#fff7ed" stroke="#fdba74"/>
+              <text x="346" y="161" fill="#7c2d12">Digital Data-Sharing Consent</text>
+              <rect x="248" y="182" width="196" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="346" y="201" fill="#334155">Set Access &amp; Masking Limits</text>
+
+              <line x1="573" y1="68" x2="573" y2="86" stroke="#c2410c" stroke-width="2"/>
+              <rect x="475" y="86" width="196" height="40" rx="6" fill="#ea580c"/>
+              <text x="573" y="110" fill="#fff" font-weight="700">3. Pilot Observation (W10)</text>
+              <rect x="475" y="140" width="196" height="34" rx="5" fill="#fff7ed" stroke="#fdba74"/>
+              <text x="573" y="161" fill="#7c2d12">Watch Live Trial / Prototype</text>
+              <rect x="475" y="182" width="196" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="573" y="201" fill="#334155">Leave Brief Observation Note</text>
+
+              <line x1="800" y1="68" x2="800" y2="86" stroke="#c2410c" stroke-width="2"/>
+              <rect x="702" y="86" width="196" height="40" rx="6" fill="#ea580c"/>
+              <text x="800" y="110" fill="#fff" font-weight="700">4. Outcome Validation (W14)</text>
+              <rect x="702" y="140" width="196" height="34" rx="5" fill="#fff7ed" stroke="#fdba74"/>
+              <text x="800" y="161" fill="#7c2d12">Validated / Partial / Needs Work</text>
+              <rect x="702" y="182" width="196" height="30" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="800" y="201" fill="#334155">Upload Signed Endorsement (0 Marks)</text>
+            </g>
+          </svg>
+          <figcaption>Figure 4: Low-friction Owner Journey designed for busy family business owners.</figcaption>
+        </figure>
+
+        <h3>1. Key Requirements &amp; Guardrails</h3>
+        <ul>
+          <li><b>Zero password friction:</b> Owners sign in through a single-use, 30-minute expiring email link sent via Google Apps Script (or Resend). No forced password reset blocks owner onboarding. <span class="pill ok">Live</span></li>
+          <li><b>Digital Data Consent / NDA (Week 2):</b> Captures consent timestamp, masking agreement, budget cap, and owner note before the student proceeds with live records. <span class="pill ok">Live</span></li>
+          <li><b>Strict scope privacy:</b> Owners see <i>only</i> their linked student project(s). Faculty marks remain hidden until released; owner rubric scoring is server-blocked (<code>403</code>). <span class="pill ok">Live</span></li>
+          <li><b>Learning outcome validation (Week 14):</b> Choose one status — <i>Validated</i>, <i>Partially validated</i>, or <i>Needs work</i> — with an optional note, plus upload a signed endorsement letter/image. <span class="pill ok">Live</span></li>
+          <li><b>Standard track bypass:</b> When a student chooses the Standard track, all three owner touchpoints (<code>o_access</code>, <code>o_pilot</code>, <code>o_verify</code>) and NDA consent are skipped automatically. <span class="pill ok">Live</span></li>
+          <li><b>Regional language / WhatsApp reminders:</b> <span class="pill gray">Optional / Future</span> Can be added if stakeholders confirm parent language needs (see Section XII).</li>
+        </ul>
+
+        <h3>2. Access &amp; Governance Boundaries (Family Business Track)</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Permitted Actions (Owner Can Do)</th><th>Restricted Actions (Server-Blocked)</th></tr></thead>
+            <tbody>
+              <tr><td>Sign in passwordlessly via one-time 30-min magic link.</td><td>Cannot view any other student’s project or cohort analytics.</td></tr>
+              <tr><td>Accept digital NDA/data consent &amp; specify masking/budget limits.</td><td>Cannot award or edit any rubric marks (<code>r1</code>–<code>r5</code> returns <code>403</code>).</td></tr>
+              <tr><td>Submit Week 10 live pilot observation &amp; notes.</td><td>Cannot see unreleased faculty marks or internal faculty drafts.</td></tr>
+              <tr><td>Validate outcomes (<i>Validated / Partial / Needs work</i>) &amp; upload endorsement.</td><td>Cannot unlock, override, or modify released academic grades.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="metrics-box">
+          <h4>Key Digital Readiness Metrics (Business Owner)</h4>
+          <ul>
+            <li>Percentage of Family Business track owners completing Week 2 NDA consent digitally.</li>
+            <li>Magic-link sign-in success rate and email delivery quota health.</li>
+            <li>Completion rate of Week 14 outcome validation &amp; signed endorsement upload.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 6</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== V. ADMIN / HOD JOURNEY ==================== -->
+    <section class="page pb-after" id="sec-5" aria-labelledby="h-sec5">
+      <div class="page-head">
+        <span class="sec-chip">Section V · Admin / HOD Digital Journey</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec5"><span class="roman">V.</span>Admin / HOD Digital Journey</h2>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 250" role="img" aria-labelledby="diag5-t diag5-d">
+            <title id="diag5-t">Admin and HOD Digital Journey</title>
+            <desc id="diag5-d">Four management areas: Cohort Setup, Users and CSV Onboarding, Analytics and Calibration, and Email Usage and Audit Trail.</desc>
+            <rect x="345" y="10" width="230" height="36" rx="18" fill="#6b21a8"/>
+            <text x="460" y="33" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">Admin / HOD Console</text>
+            <line x1="460" y1="46" x2="460" y2="68" stroke="#6b21a8" stroke-width="2"/>
+            <line x1="120" y1="68" x2="800" y2="68" stroke="#6b21a8" stroke-width="2"/>
+
+            <g font-size="10.8" text-anchor="middle">
+              <line x1="120" y1="68" x2="120" y2="86" stroke="#6b21a8" stroke-width="2"/>
+              <rect x="22" y="86" width="196" height="38" rx="6" fill="#6b21a8"/>
+              <text x="120" y="109" fill="#fff" font-weight="700">1. Cohort Calendar</text>
+              <rect x="22" y="138" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="120" y="158" fill="#581c87">Create / Edit Cohorts</text>
+              <rect x="22" y="178" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="120" y="198" fill="#581c87">Set Term Start &amp; End Dates</text>
+              <rect x="22" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="120" y="235" fill="#334155">Drives Week 1–14 Deadlines</text>
+
+              <line x1="346" y1="68" x2="346" y2="86" stroke="#6b21a8" stroke-width="2"/>
+              <rect x="248" y="86" width="196" height="38" rx="6" fill="#6b21a8"/>
+              <text x="346" y="109" fill="#fff" font-weight="700">2. Users &amp; Onboarding</text>
+              <rect x="248" y="138" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="346" y="158" fill="#581c87">Bulk CSV Roster Import</text>
+              <rect x="248" y="178" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="346" y="198" fill="#581c87">Mentor-Student-Owner Pairing</text>
+              <rect x="248" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="346" y="235" fill="#334155">Role Validation &amp; Invite Links</text>
+
+              <line x1="573" y1="68" x2="573" y2="86" stroke="#6b21a8" stroke-width="2"/>
+              <rect x="475" y="86" width="196" height="38" rx="6" fill="#6b21a8"/>
+              <text x="573" y="109" fill="#fff" font-weight="700">3. Analytics &amp; Quality</text>
+              <rect x="475" y="138" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="573" y="158" fill="#581c87">Touchpoint Completion Funnel</text>
+              <rect x="475" y="178" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="573" y="198" fill="#581c87">Grade Bands &amp; Domain Mix</text>
+              <rect x="475" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="573" y="235" fill="#334155">Faculty Calibration Table</text>
+
+              <line x1="800" y1="68" x2="800" y2="86" stroke="#6b21a8" stroke-width="2"/>
+              <rect x="702" y="86" width="196" height="38" rx="6" fill="#6b21a8"/>
+              <text x="800" y="109" fill="#fff" font-weight="700">4. Oversight &amp; Audit</text>
+              <rect x="702" y="138" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="800" y="158" fill="#581c87">Email Usage &amp; Quota Card</text>
+              <rect x="702" y="178" width="196" height="32" rx="5" fill="#f5f3ff" stroke="#d8b4fe"/>
+              <text x="800" y="198" fill="#581c87">Full Activity Log (CSV Export)</text>
+              <rect x="702" y="218" width="196" height="26" rx="5" fill="#f8fafc" stroke="#cbd5e1"/>
+              <text x="800" y="235" fill="#334155">Policy Overrides &amp; Unlock</text>
+            </g>
+          </svg>
+          <figcaption>Figure 5: Programme-level administration, calibration, and oversight capabilities.</figcaption>
+        </figure>
+
+        <h3>1. Overview &amp; Objectives</h3>
+        <p>The Admin / HOD Console replaces scattered Excel trackers with a single programme command centre. Administrators onboard an entire batch in minutes, monitor progress across mentors and sections, track daily outbound email usage, and export formula-safe audit spreadsheets for university reviews and accreditation.</p>
+
+        <h3>2. Core Functional Capabilities</h3>
+        <div class="grid-2">
+          <div class="mini-card adm">
+            <h4>Cohort &amp; User Management</h4>
+            <ul>
+              <li>Create/update cohorts with real semester start/end dates. <span class="pill ok">Live</span></li>
+              <li>Create individual users or import full rosters via CSV. <span class="pill ok">Live</span></li>
+              <li>Assign/reassign faculty mentors (role-verified as <code>faculty</code>) and optional owners (role-verified as <code>owner</code>). <span class="pill ok">Live</span></li>
+              <li>Generate temporary passwords or one-time login links. <span class="pill ok">Live</span></li>
+            </ul>
+          </div>
+          <div class="mini-card adm">
+            <h4>Analytics, Calibration &amp; Logs</h4>
+            <ul>
+              <li>Live overview KPIs: active projects, overdue touchpoints, track split, released grades, open appeals. <span class="pill ok">Live</span></li>
+              <li>Faculty calibration table comparing average marks across mentors to ensure fair grading. <span class="pill ok">Live</span></li>
+              <li><b>Email usage tracker</b> (<code>email_logs</code>): sent/failed counts today, this month, and total, helping avoid Gmail daily limits. <span class="pill ok">Live</span></li>
+              <li>CSV audit export with Excel formula-injection protection. <span class="pill ok">Live</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>3. Admin Overview KPIs &amp; Oversight Panels</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Dashboard Panel</th><th>What It Measures</th><th>Decision It Supports</th></tr></thead>
+            <tbody>
+              <tr><td><b>Touchpoint Completion Funnel</b></td><td>Counts across W2, W7, W10 &amp; W14 milestones by track.</td><td>Spots bottlenecks early before semester end.</td></tr>
+              <tr><td><b>Overdue &amp; Extension Queue</b></td><td>Late submissions &amp; approved per-student extensions.</td><td>Triggers targeted faculty follow-ups.</td></tr>
+              <tr><td><b>Faculty Calibration Table</b></td><td>Average marks &amp; spread per mentor across rubric criteria.</td><td>Ensures fair, consistent grading across sections.</td></tr>
+              <tr><td><b>Email Usage &amp; Quota Card</b></td><td>Sent/failed counts today, this month &amp; total (<code>email_logs</code>).</td><td>Prevents hitting Gmail/Workspace daily limits.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="metrics-box">
+          <h4>Key Digital Readiness Metrics (Admin / HOD)</h4>
+          <ul>
+            <li>Time required to onboard a full BBA section via CSV import.</li>
+            <li>Percentage of projects on track vs overdue across cohorts.</li>
+            <li>Daily outbound email success rate relative to Google Apps Script quota (100/day Gmail, 1,500/day Workspace).</li>
+            <li>Cross-faculty grading spread and audit completeness.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 7</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== VI. ONBOARDING & SETUP WORKFLOW ==================== -->
+    <section class="page pb-after" id="sec-6" aria-labelledby="h-sec6">
+      <div class="page-head">
+        <span class="sec-chip">Section VI · Onboarding &amp; Setup Process</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec6"><span class="roman">VI.</span>Onboarding, Registration &amp; Problem Setup</h2>
+        <p>This workflow governs how users enter the portal, choose a voluntary track, verify problem uniqueness, and begin Week 1–2 approvals safely.</p>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 355" role="img" aria-labelledby="diag6-t diag6-d">
+            <title id="diag6-t">Onboarding and Problem Setup Process Flowchart</title>
+            <desc id="diag6-d">Flowchart showing Admin CSV import, user sign-in via password or magic link, first-login password change gate, Family Business vs Standard track decision, duplicate title check, and Week 2 scope approval.</desc>
+            <defs>
+              <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+              </marker>
+            </defs>
+            <g font-size="11" text-anchor="middle">
+              <!-- Start -->
+              <rect x="20" y="24" width="165" height="44" rx="22" fill="#6b21a8"/>
+              <text x="102" y="43" fill="#fff" font-weight="700">Admin Uploads CSV</text>
+              <text x="102" y="58" fill="#f3e8ff" font-size="9.5">Cohort + Users + Pairings</text>
+              <line x1="185" y1="46" x2="232" y2="46" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+
+              <!-- Login -->
+              <rect x="236" y="24" width="165" height="44" rx="8" fill="#0a2457"/>
+              <text x="318" y="43" fill="#fff" font-weight="700">User Sign-In</text>
+              <text x="318" y="58" fill="#dbeafe" font-size="9.5">Email/Pw or Magic Link</text>
+              <line x1="401" y1="46" x2="452" y2="46" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+
+              <!-- Decision: Temp pw? -->
+              <polygon points="545,14 638,46 545,78 452,46" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+              <text x="545" y="43" fill="#92400e" font-weight="700" font-size="10">Temp Password?</text>
+              <text x="545" y="56" fill="#92400e" font-size="9">(Student/Faculty/Admin)</text>
+
+              <!-- Yes -> Force change -->
+              <line x1="638" y1="46" x2="700" y2="46" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <text x="668" y="39" fill="#92400e" font-weight="700" font-size="9.5">Yes</text>
+              <rect x="704" y="24" width="190" height="44" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+              <text x="799" y="43" fill="#92400e" font-weight="700">Set Own Password</text>
+              <text x="799" y="58" fill="#78350f" font-size="9.5">Server gate (403 until set)</text>
+              <path d="M 799 68 L 799 102 L 318 102 L 318 122" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#ar)"/>
+
+              <!-- No -> Student Setup -->
+              <path d="M 545 78 L 545 102 L 318 102" fill="none" stroke="#334155" stroke-width="1.8"/>
+              <text x="560" y="94" fill="#166534" font-weight="700" font-size="9.5">No</text>
+
+              <!-- Track Decision -->
+              <polygon points="318,125 428,162 318,199 208,162" fill="#e8effc" stroke="#1d4ed8" stroke-width="2"/>
+              <text x="318" y="159" fill="#0a2457" font-weight="700" font-size="10.2">Opt Into Family</text>
+              <text x="318" y="172" fill="#0a2457" font-weight="700" font-size="10.2">Business Track?</text>
+
+              <!-- Left: Standard -->
+              <line x1="208" y1="162" x2="156" y2="162" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <text x="184" y="154" fill="#475569" font-weight="700" font-size="9.5">No</text>
+              <rect x="20" y="138" width="132" height="48" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
+              <text x="86" y="159" fill="#1e293b" font-weight="700">Standard Track</text>
+              <text x="86" y="174" fill="#475569" font-size="9.2">Skips Owner &amp; NDA</text>
+
+              <!-- Right: Family -->
+              <line x1="428" y1="162" x2="492" y2="162" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <text x="458" y="154" fill="#c2410c" font-weight="700" font-size="9.5">Yes</text>
+              <rect x="496" y="138" width="186" height="48" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.6"/>
+              <text x="589" y="158" fill="#9a3412" font-weight="700">Family Business Track</text>
+              <text x="589" y="174" fill="#9a3412" font-size="9.2">Links Owner + NDA Consent</text>
+
+              <!-- Merge to Problem Entry -->
+              <path d="M 86 186 L 86 238 L 236 238" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#ar)"/>
+              <path d="M 589 186 L 589 238 L 414 238" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#ar)"/>
+
+              <rect x="240" y="216" width="170" height="44" rx="8" fill="#1565c0"/>
+              <text x="325" y="235" fill="#fff" font-weight="700">Submit Problem Pitch</text>
+              <text x="325" y="250" fill="#dbeafe" font-size="9.5">Title · Domain · Tier 1/2/3</text>
+
+              <!-- Duplicate Check -->
+              <line x1="410" y1="238" x2="460" y2="238" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <polygon points="562,208 660,238 562,268 464,238" fill="#ecfdf5" stroke="#0f766e" stroke-width="2"/>
+              <text x="562" y="235" fill="#115e59" font-weight="700" font-size="9.8">Duplicate Title</text>
+              <text x="562" y="248" fill="#115e59" font-size="9.2">for Same Student?</text>
+
+              <!-- Yes -> 409 -->
+              <line x1="660" y1="238" x2="718" y2="238" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <text x="688" y="230" fill="#b91c1c" font-weight="700" font-size="9.5">Yes</text>
+              <rect x="722" y="216" width="172" height="44" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+              <text x="808" y="235" fill="#991b1b" font-weight="700">Reject (409 Conflict)</text>
+              <text x="808" y="250" fill="#991b1b" font-size="9.2">Ask for unique statement</text>
+
+              <!-- No -> Approved path -->
+              <line x1="562" y1="268" x2="562" y2="296" stroke="#334155" stroke-width="2" marker-end="url(#ar)"/>
+              <text x="577" y="286" fill="#166534" font-weight="700" font-size="9.5">No</text>
+              <rect x="330" y="300" width="465" height="40" rx="8" fill="#0a2457"/>
+              <text x="562" y="324" fill="#fff" font-weight="700">Saved · Peer Warning Check · Sent to Faculty Mentor (Week 2 Approval)</text>
+            </g>
+          </svg>
+          <figcaption>Figure 6: Onboarding, track selection, password enforcement, and uniqueness validation flow.</figcaption>
+        </figure>
+
+        <h3>1. Implementation Details &amp; Benefits</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>Step-by-Step Requirements</h4>
+            <ol style="padding-left:18px;margin:4px 0 0;">
+              <li><b>Roster import:</b> Admin uploads CSV (name, email, role, cohort, section, mentor, optional owner).</li>
+              <li><b>Account activation:</b> Users receive credentials or a 30-min one-time magic link via Google Apps Script.</li>
+              <li><b>Track &amp; problem creation:</b> Students pick track, domain, tier, and unique title (multiple projects allowed).</li>
+              <li><b>Owner NDA (Family track only):</b> Owner clicks email link, agrees to masked data terms, sets budget limit.</li>
+            </ol>
+          </div>
+          <div class="mini-card">
+            <h4>Operational Benefits</h4>
+            <ul style="padding-left:18px;margin:4px 0 0;">
+              <li><b>Zero friction for parents:</b> No app install or password reset headaches.</li>
+              <li><b>No duplicate work:</b> Automatic normalized check prevents repeated titles per student and flags matching peer projects.</li>
+              <li><b>Safer data handling:</b> Server-side password gate and role-checked pairings prevent accidental mis-assignments.</li>
+            </ul>
+          </div>
+        </div>
+        <h3>2. Track Comparison: Family Business vs Standard Track</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Feature / Rule</th><th>Family Business Track (Opt-In)</th><th>Standard / Alternate Track</th></tr></thead>
+            <tbody>
+              <tr><td><b>Eligibility</b></td><td>Student voluntarily opts in with family/business consent.</td><td>Default option for families who prefer not to share data.</td></tr>
+              <tr><td><b>Business Owner Account</b></td><td>Linked optional owner account (magic-link sign-in).</td><td>None required (<code>owner_id</code> stays blank).</td></tr>
+              <tr><td><b>Digital NDA / Data Consent</b></td><td>Required at Week 2 before using live business records.</td><td>Skipped automatically.</td></tr>
+              <tr><td><b>Sequenced Touchpoints</b></td><td>All 9 touchpoints (Student + Faculty + Owner).</td><td>6 touchpoints (owner steps W2/W10/W14 skipped).</td></tr>
+              <tr><td><b>Final Grading (100 Marks)</b></td><td>Faculty awards 100/100 marks (informed by owner validation).</td><td>Faculty awards 100/100 marks (rubric policy confirmed in Q3).</td></tr>
+              <tr><td><b>Multiple Problems Allowed?</b></td><td>Yes — unique problem title per student required.</td><td>Yes — unique problem title per student required.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 7</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== VII. 14-WEEK EXECUTION ==================== -->
+    <section class="page pb-after" id="sec-7" aria-labelledby="h-sec7">
+      <div class="page-head">
+        <span class="sec-chip">Section VII · 14-Week Execution</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec7"><span class="roman">VII.</span>14-Week Project Execution &amp; Evidence Management</h2>
+
+        <h3>1. Three Progressive Risk &amp; Access Tiers</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Tier</th><th>Access Level</th><th>Risk Profile</th><th>Primary Deliverable</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><b>Tier 1: Diagnostic &amp; audit</b><br><span class="small">Early semester</span></td>
+                <td>Observational access + 3–6 months of summary records (masked/indexed Tally or Excel).</td>
+                <td>Zero live capital risk; no changes pushed to paying customers.</td>
+                <td>Data-backed diagnostic audit memo + prioritised recommendation brief.</td>
+              </tr>
+              <tr>
+                <td><b>Tier 2: Strategy &amp; prototype</b><br><span class="small">Mid-BBA</span></td>
+                <td>Structured access to one workflow, pricing sheet, or buyer/vendor list.</td>
+                <td>Low risk; tested via mock-ups, shadow runs, or 10–15 interviews.</td>
+                <td>Working prototype (e.g. WhatsApp catalogue, SOP, KPI sheet) + feedback log.</td>
+              </tr>
+              <tr>
+                <td><b>Tier 3: Live pilot &amp; ROI</b><br><span class="small">Senior semester</span></td>
+                <td>Owner-approved budget cap, live SKU/segment ownership, weekly check-ins.</td>
+                <td>Ring-fenced 3–4 week pilot with owner-defined stop-loss rule.</td>
+                <td>Before-vs-after ROI table (indexed) + scale/tweak/kill handover note.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Five Adaptive Business Domains</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Domain</th><th>Generic Textbook Task (Replaced)</th><th>Live Family Business Equivalent</th><th>Measured Value-Add</th></tr></thead>
+            <tbody>
+              <tr><td><b>Marketing</b></td><td>Secondary-article analysis of a global brand's 4Ps.</td><td>Top-2 SKU drop-off audit + 3-week pilot (catalogue, bundle, referral).</td><td>Conversion lift, repeat rate, lower CAC</td></tr>
+              <tr><td><b>Finance</b></td><td>Ratios on a hypothetical textbook balance sheet.</td><td>6-month cash conversion cycle + receivables/stock bottleneck plan.</td><td>DSO reduction, unlocked cash (₹ lakhs)</td></tr>
+              <tr><td><b>Operations</b></td><td>Classroom slides on EOQ / Lean / Six Sigma.</td><td>Time-study one warehouse/dispatch workflow + low-cost SOP.</td><td>Turnaround time &amp; wastage % saved</td></tr>
+              <tr><td><b>HR &amp; Governance</b></td><td>Generic recruitment policy for a fictional firm.</td><td>KPI scorecard + 30-day onboarding checklist + 3 staff interviews.</td><td>Role clarity, lower owner supervision</td></tr>
+              <tr><td><b>Business Analytics</b></td><td>Clean, pre-packaged Kaggle dashboard.</td><td>Clean 6 months of billing data into a 1-page owner decision dashboard.</td><td>Monthly review hours saved, margin view</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>3. Nine Sequenced Touchpoints (Weeks 1–14)</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Week</th><th>Touchpoint</th><th>Responsible Role</th><th>Standard Track?</th></tr></thead>
+            <tbody>
+              <tr><td><b>W2</b></td><td>Problem pitch &amp; tier selection (<code>s_pitch</code>)</td><td><span class="pill navy">Student</span></td><td>Required</td></tr>
+              <tr><td><b>W2</b></td><td>Scope &amp; hypothesis approval (<code>f_scope</code>)</td><td><span class="pill navy">Faculty</span></td><td>Required</td></tr>
+              <tr><td><b>W2</b></td><td>Data access, NDA &amp; budget sign-off (<code>o_access</code>)</td><td><span class="pill orange">Owner</span></td><td><span class="pill gray">Skipped</span></td></tr>
+              <tr><td><b>W7</b></td><td>Mid-point evidence check-in (<code>s_mid</code>)</td><td><span class="pill navy">Student</span></td><td>Required</td></tr>
+              <tr><td><b>W7</b></td><td>Framework &amp; data audit (<code>f_audit</code>)</td><td><span class="pill navy">Faculty</span></td><td>Required</td></tr>
+              <tr><td><b>W10</b></td><td>Live pilot observation (<code>o_pilot</code>)</td><td><span class="pill orange">Owner</span></td><td><span class="pill gray">Skipped</span></td></tr>
+              <tr><td><b>W14</b></td><td>Portfolio defence &amp; reflection (<code>s_defence</code>)</td><td><span class="pill navy">Student</span></td><td>Required</td></tr>
+              <tr><td><b>W14</b></td><td>Final grading — 100/100 marks (<code>f_grade</code>)</td><td><span class="pill navy">Faculty</span></td><td>Required</td></tr>
+              <tr><td><b>W14</b></td><td>Learning outcome validation — 0 marks (<code>o_verify</code>)</td><td><span class="pill orange">Owner</span></td><td><span class="pill gray">Skipped</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>4. 14-Item Portfolio Checklist</h3>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>Live Assignment Dossier (W12)</h4>
+            <p class="small">Max 1,500 words + annexures</p>
+            <ul style="padding-left:16px;margin:0;font-size:12px;">
+              <li>c1. Business reality &amp; baseline</li>
+              <li>c2. 2–3 frameworks + critique</li>
+              <li>c3. Pilot proof (Tally/photos)</li>
+              <li>c4. Before-vs-after impact</li>
+              <li>c5. Scale / tweak / kill brief</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>Competence Sheet (W14)</h4>
+            <p class="small">Living skill ledger (5 clusters)</p>
+            <ul style="padding-left:16px;margin:0;font-size:12px;">
+              <li>c6. Week 1 baseline self-ratings</li>
+              <li>c7. Artefact links per cluster</li>
+              <li>c8. Faculty &amp; owner W14 check</li>
+              <li>c9. 150-word gap reflection</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>End-Semester Portfolio</h4>
+            <p class="small">Cumulative BBA capstone</p>
+            <ul style="padding-left:16px;margin:0;font-size:12px;">
+              <li>c10. 1-slide context card</li>
+              <li>c11. Evidence vault (SOPs/files)</li>
+              <li>c12. 120-second video pitch</li>
+              <li>c13. Signed owner endorsement</li>
+              <li>c14. Progression chart</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 9</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== VIII. ASSESSMENT & POST-PROJECT ==================== -->
+    <section class="page pb-after" id="sec-8" aria-labelledby="h-sec8">
+      <div class="page-head">
+        <span class="sec-chip">Section VIII · Assessment &amp; Post-Project</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec8"><span class="roman">VIII.</span>Assessment, Outcome Validation &amp; Post-Project Phase</h2>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 920 205" role="img" aria-labelledby="diag8-t diag8-d">
+            <title id="diag8-t">Post-Project Grading and Release Flow</title>
+            <desc id="diag8-d">Sequence from student defence submission and optional owner outcome validation into faculty 100-mark rubric grading, alignment alert check, lock, release, and optional appeal.</desc>
+            <defs>
+              <marker id="ar8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+              </marker>
+            </defs>
+            <g font-size="10.8" text-anchor="middle">
+              <rect x="16" y="34" width="142" height="52" rx="8" fill="#1565c0"/>
+              <text x="87" y="56" fill="#fff" font-weight="700">Student Defence</text>
+              <text x="87" y="72" fill="#dbeafe" font-size="9.5">Dossier + Video + W14</text>
+
+              <rect x="16" y="122" width="142" height="52" rx="8" fill="#ea580c"/>
+              <text x="87" y="144" fill="#fff" font-weight="700">Owner Validation</text>
+              <text x="87" y="160" fill="#ffedd5" font-size="9.5">Advisory Only (0 Marks)</text>
+
+              <line x1="158" y1="60" x2="210" y2="92" stroke="#334155" stroke-width="2" marker-end="url(#ar8)"/>
+              <line x1="158" y1="148" x2="210" y2="116" stroke="#334155" stroke-width="2" marker-end="url(#ar8)"/>
+
+              <rect x="214" y="72" width="166" height="64" rx="8" fill="#0a2457"/>
+              <text x="297" y="96" fill="#fff" font-weight="700">Faculty Rubric Grading</text>
+              <text x="297" y="112" fill="#dbeafe" font-size="9.5">All 5 criteria (100 marks)</text>
+              <text x="297" y="126" fill="#93c5fd" font-size="9">Open (hidden from student)</text>
+
+              <line x1="380" y1="104" x2="414" y2="104" stroke="#334155" stroke-width="2" marker-end="url(#ar8)"/>
+
+              <polygon points="484,66 554,104 484,142 414,104" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+              <text x="484" y="101" fill="#92400e" font-weight="700" font-size="9.5">Alignment</text>
+              <text x="484" y="114" fill="#92400e" font-weight="700" font-size="9.5">Mismatch?</text>
+
+              <line x1="484" y1="142" x2="484" y2="164" stroke="#d97706" stroke-width="1.8" marker-end="url(#ar8)"/>
+              <rect x="412" y="166" width="144" height="28" rx="6" fill="#fffbeb" stroke="#d97706"/>
+              <text x="484" y="184" fill="#92400e" font-size="9.5" font-weight="600">Flag Shown to Faculty</text>
+
+              <line x1="554" y1="104" x2="588" y2="104" stroke="#334155" stroke-width="2" marker-end="url(#ar8)"/>
+
+              <rect x="592" y="76" width="128" height="56" rx="8" fill="#0f766e"/>
+              <text x="656" y="100" fill="#fff" font-weight="700">Lock → Release</text>
+              <text x="656" y="116" fill="#ccfbf1" font-size="9.5">Marks visible + Report</text>
+
+              <line x1="720" y1="104" x2="754" y2="104" stroke="#334155" stroke-width="2" marker-end="url(#ar8)"/>
+
+              <rect x="758" y="76" width="146" height="56" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+              <text x="831" y="100" fill="#5b21b6" font-weight="700">Appeal (Optional)</text>
+              <text x="831" y="116" fill="#6b21a8" font-size="9.5">Logged review &amp; update</text>
+            </g>
+          </svg>
+          <figcaption>Figure 7: Post-project evaluation, alignment check, grade release, and appeal lifecycle.</figcaption>
+        </figure>
+
+        <h3>1. 100-Mark Faculty Evaluation Rubric</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Criterion</th><th>Scored By</th><th>Max Marks</th><th>Assessment Focus</th></tr></thead>
+            <tbody>
+              <tr><td><code>r1</code></td><td><b>Conceptual mastery &amp; critical adaptation</b></td><td>Faculty</td><td><b>30</b></td><td>Applies frameworks accurately; critiques where textbook diverges from MSME reality.</td></tr>
+              <tr><td><code>r2</code></td><td><b>Evidence &amp; methodological rigour</b></td><td>Faculty</td><td><b>25</b></td><td>Claims backed by verifiable primary data (bills, logs, interviews); no fluff.</td></tr>
+              <tr><td><code>r3</code></td><td><b>Practical feasibility &amp; alignment</b></td><td>Faculty</td><td><b>15</b></td><td>Respects real cash, staffing, and relationship constraints safely.</td></tr>
+              <tr><td><code>r4</code></td><td><b>Business value creation / insight</b></td><td>Faculty</td><td><b>15</b></td><td>Measurable lift or validated blind spot that prevents future losses.</td></tr>
+              <tr><td><code>r5</code></td><td><b>Portfolio quality &amp; reflective maturity</b></td><td>Faculty</td><td><b>15</b></td><td>Evidence-linked competence sheet + crisp executive handover briefing.</td></tr>
+              <tr><td colspan="3" style="text-align:right;font-weight:700;background:#f0f4fb;">Total (100% Faculty-Awarded)</td><td style="font-weight:800;background:#f0f4fb;">100</td><td style="background:#f0f4fb;">Informed by optional owner validation</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>Owner Validation Scale (Advisory · 0 Marks)</h4>
+            <ul style="padding-left:18px;margin:4px 0 0;">
+              <li><span class="pill ok">Validated</span> — Learning outcome clearly demonstrated in practice.</li>
+              <li><span class="pill warn">Partially validated</span> — Useful progress shown; practical gaps remain.</li>
+              <li><span class="pill orange">Needs work</span> — Not yet demonstrated in the real business.</li>
+            </ul>
+            <p class="small" style="margin-top:8px;">If owner selects <i>Needs work</i> while faculty scores high (or vice versa), an automatic <b>alignment alert</b> prompts faculty review.</p>
+          </div>
+          <div class="mini-card">
+            <h4>Performance Bands</h4>
+            <ul style="padding-left:18px;margin:4px 0 0;">
+              <li><b>85–100:</b> Distinction / venture-ready</li>
+              <li><b>70–84:</b> Proficient consultant</li>
+              <li><b>50–69:</b> Developing / theoretical</li>
+              <li><b>0–49:</b> Needs work / resubmit</li>
+            </ul>
+            <p class="small" style="margin-top:8px;">Five competence clusters tracked W1 vs W14: <i>Academic mastery</i> (faculty only), <i>Data rigour</i>, <i>Commercial acumen</i>, <i>Communication</i>, and <i>Execution</i>.</p>
+          </div>
+        </div>
+        <h3>2. Grade Status Lifecycle &amp; Visibility Rules</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Stage</th><th>Who Acts</th><th>Student &amp; Owner Visibility</th><th>Audit Record</th></tr></thead>
+            <tbody>
+              <tr><td><b>Open</b></td><td>Faculty enters <code>r1</code>–<code>r5</code> marks &amp; W14 ratings.</td><td>Marks &amp; ratings remain <b>hidden</b> from student and owner.</td><td>Draft edits logged (faculty/admin only).</td></tr>
+              <tr><td><b>Locked</b></td><td>Faculty locks final evaluation after review.</td><td>Still hidden until formally released; prevents accidental edits.</td><td>Lock actor &amp; timestamp recorded.</td></tr>
+              <tr><td><b>Released</b></td><td>Faculty / Admin releases grades to stakeholders.</td><td>Student &amp; owner can view final marks, band &amp; report.</td><td>Release alert sent to inbox + email log.</td></tr>
+              <tr><td><b>Appeal</b></td><td>Student files appeal with reason (post-release).</td><td>Status tracked visibly; resolved note shared after review.</td><td>Appeal request, reviewer &amp; decision logged.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 9</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== IX. SUPPORT & GOVERNANCE ==================== -->
+    <section class="page pb-after" id="sec-9" aria-labelledby="h-sec9">
+      <div class="page-head">
+        <span class="sec-chip">Section IX · Support &amp; Governance</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec9"><span class="roman">IX.</span>Support, Communication &amp; Governance</h2>
+
+        <h3>1. Notifications &amp; Email Dispatch</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Channel</th><th>Purpose</th><th>Current Capacity</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><b>In-App Notification Inbox</b></td>
+                <td>Real-time alerts for approvals, uploads, feedback, extensions, appeals, and grade release.</td>
+                <td>Unlimited (persisted in DB)</td>
+                <td><span class="pill ok">Implemented</span></td>
+              </tr>
+              <tr>
+                <td><b>Google Apps Script Email Bridge</b></td>
+                <td>Sends one-time owner magic links, welcome notices, and milestone updates without paid API fees.</td>
+                <td>100 emails/day (Gmail)<br>1,500 emails/day (Workspace)</td>
+                <td><span class="pill ok">Connected</span></td>
+              </tr>
+              <tr>
+                <td><b>Email Usage Tracking (<code>email_logs</code>)</b></td>
+                <td>Records sent/failed counts (today, month, total) on the Admin Overview page to prevent hitting quotas.</td>
+                <td>Automatic logging</td>
+                <td><span class="pill ok">Implemented</span></td>
+              </tr>
+              <tr>
+                <td><b>Resend (Fallback / Upgrade)</b></td>
+                <td>Enterprise transactional email if cohort size exceeds Workspace daily limits or requires bounce analytics.</td>
+                <td>Free 3,000/mo · Pro 50,000/mo</td>
+                <td><span class="pill gray">Optional</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Auditability, Privacy &amp; Record Governance</h3>
+        <ul>
+          <li><b>Full activity trail:</b> Key actions (approvals, consent, uploads, grade edits, lock/release, extensions, appeals, pairing changes) are logged with actor, role, timestamp, audience scope, and project ID. Exportable via Admin CSV. <span class="pill ok">Live</span></li>
+          <li><b>Audience-scoped visibility:</b> Hidden teacher notes and unreleased grade events never leak to student or owner feeds. <span class="pill ok">Live</span></li>
+          <li><b>Confidential business data rules:</b> Exact customer PII and sensitive ₹ profit figures should be masked or indexed inside student uploads; legal retention period after graduation is flagged for sign-off (Section XII). <span class="pill warn">Policy Check</span></li>
+          <li><b>Self-service data copy:</b> Students can download a GDPR-style JSON copy of their own project records directly from the portal. <span class="pill ok">Live</span></li>
+        </ul>
+
+        <h3>3. Support Model &amp; Responsibilities</h3>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>Department Admin</h4>
+            <p>Account lockouts, temporary passwords, CSV roster fixes, pairing changes, and monitoring the Admin email-quota card.</p>
+          </div>
+          <div class="mini-card">
+            <h4>Faculty Mentors</h4>
+            <p>Academic scope queries, Week 7 audits, extensions, grading consistency, and first-level appeal reviews.</p>
+          </div>
+          <div class="mini-card">
+            <h4>University IT / Legal</h4>
+            <p>Official subdomain &amp; SSL, Google/Microsoft SSO (if selected), official sender mailbox, backup policy, and retention rules.</p>
+          </div>
+        </div>
+        <h3>4. Automated Notification Events &amp; Suggested SLAs</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Trigger Event</th><th>Recipients</th><th>Delivery Channel</th><th>Suggested Response SLA</th></tr></thead>
+            <tbody>
+              <tr><td>User invited / magic link issued</td><td>Owner / New User</td><td>Email bridge + <code>email_logs</code></td><td>Valid 30 minutes (owner link)</td></tr>
+              <tr><td>Pitch submitted / revised (W2)</td><td>Faculty Mentor</td><td>In-app inbox + email</td><td>Review within 5 working days</td></tr>
+              <tr><td>NDA consent / pilot note logged</td><td>Student &amp; Faculty</td><td>In-app inbox</td><td>Acknowledged at W7 / W10 check-in</td></tr>
+              <tr><td>Feedback uploaded / extension granted</td><td>Student</td><td>In-app inbox + email</td><td>Immediate visibility</td></tr>
+              <tr><td>Final grades released / appeal filed</td><td>Student, Owner / Faculty</td><td>In-app inbox + email</td><td>Appeal resolved within 7 days*</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small"><i>*Exact SLA and appeal window to be confirmed during stakeholder sign-off (Section XII).</i></p>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 12</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== X. TECH PREREQUISITES & PRICING ==================== -->
+    <section class="page pb-after" id="sec-10" aria-labelledby="h-sec10">
+      <div class="page-head">
+        <span class="sec-chip">Section X · Tech Stack &amp; Cost</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec10"><span class="roman">X.</span>Technical Prerequisites, Software Stack &amp; Cost Summary</h2>
+        <p class="small">Approximate INR/USD pricing listed for budget planning (excluding GST &amp; currency fluctuations). Built intentionally on minimal, open-source software for zero vendor lock-in.</p>
+
+        <h3>1. Software Already Used (Built &amp; Ready Today)</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Software / Service</th><th>Purpose</th><th>Approx. Price</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td><b>Any Web Browser</b><br><small>Chrome, Edge, Safari</small></td><td>Access portal on phones/laptops — nothing to install for students or parents.</td><td><b>₹0</b> (Free)</td><td><span class="pill ok">Ready</span></td></tr>
+              <tr><td><b>Node.js 24 &amp; Vanilla HTML/CSS/JS</b></td><td>Server API, security checks, validation rules, and clean Option 2 (Portal) UI.</td><td><b>₹0</b> (Open-source)</td><td><span class="pill ok">Ready</span></td></tr>
+              <tr><td><b>GitHub</b></td><td>Version control, pull-request reviews, and automated test checks (CI).</td><td><b>₹0</b> Free · Team ~₹340/user/mo ($4)</td><td><span class="pill ok">Ready</span></td></tr>
+              <tr><td><b>Vercel</b></td><td>Global cloud hosting, HTTPS, and automatic deployments from GitHub.</td><td><b>₹0</b> Hobby · Pro ~₹1,700/seat/mo ($20)</td><td><span class="pill ok">Live</span></td></tr>
+              <tr><td><b>Turso Database (libSQL/SQLite)</b></td><td>Stores projects, marks, users, audit logs, email logs, and small uploads (India region).</td><td><b>₹0</b> Starter (5 GB) · ~₹425–₹765/mo ($5–$9) Hobby · ~₹2,450/mo ($29) Scaler</td><td><span class="pill ok">Connected</span></td></tr>
+              <tr><td><b>Google Apps Script</b></td><td>Free email bridge sending magic links &amp; notifications (100/day Gmail; 1,500/day Workspace).</td><td><b>₹0</b> (Included with Google account)</td><td><span class="pill ok">Connected</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Still Needed / Optional Alternatives Before Full Rollout</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Component</th><th>Why Needed / When to Choose</th><th>Priority</th><th>Approx. Price</th></tr></thead>
+            <tbody>
+              <tr><td><b>Class List (CSV) &amp; Term Dates</b></td><td>Real students, mentors, optional owners, and semester Week 1–14 schedule.</td><td><span class="pill navy">Must have</span></td><td><b>₹0</b> (department data)</td></tr>
+              <tr><td><b>Video Links (YouTube / Drive)</b></td><td>Hosts 2-minute student video pitches (direct uploads capped at 4 MB).</td><td><span class="pill navy">Must have</span></td><td><b>₹0</b> (unlisted links)</td></tr>
+              <tr><td><b>Official Dept. Email Account</b></td><td>Trusted JAIN sender address + higher Workspace daily email quota (1,500/day).</td><td><span class="pill warn">Recommended</span></td><td><b>₹0 extra</b> if existing *(~₹140–₹570/user/mo new)*</td></tr>
+              <tr><td><b>MongoDB Atlas (Database Alternative)</b></td><td>Optional alternative to Turso/Drive if IT prefers MongoDB (requires small backend swap; <b>current backend remains Turso</b>).</td><td><span class="pill gray">Alternative</span></td><td><b>₹0</b> M0 (512 MB) · Flex ~₹680–₹2,550/mo ($8–$30, 5 GB) · M10 ~₹4,850+/mo ($57+)</td></tr>
+              <tr><td><b>Vercel Blob / AWS S3</b></td><td>Only if students must upload large files (&gt;4 MB) or videos directly in-portal.</td><td><span class="pill gray">Optional</span></td><td>~₹170–₹850/mo ($2–$10 usage)</td></tr>
+              <tr><td><b>Resend Email API</b></td><td>Only if exceeding Google's 100–1,500 emails/day or needing bounce tracking.</td><td><span class="pill gray">Optional</span></td><td><b>₹0</b> (3k/mo) · Pro ~₹1,700/mo ($20, 50k/mo)</td></tr>
+              <tr><td><b>University SSO (Google / MS)</b></td><td>Single click login with existing JAIN email credentials.</td><td><span class="pill gray">Optional</span></td><td><b>₹0</b> (existing license)</td></tr>
+              <tr><td><b>Custom Subdomain &amp; SSL</b></td><td>Official URL such as <code>familybiz.jainuniversity.ac.in</code>.</td><td><span class="pill gray">Optional</span></td><td><b>₹0</b> subdomain *(~₹600–₹1,200/yr new domain)*</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout green">
+          <b>Total Estimated Budget:</b> <b>₹0 / month for a pilot batch</b> (free tiers + Google Apps Script). For large multi-batch production with paid team &amp; database plans, budget roughly <b>₹2,100–₹4,200 / month</b> (approx.).
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 12</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== XI. SECURITY & ERROR HANDLING ==================== -->
+    <section class="page pb-after" id="sec-11" aria-labelledby="h-sec11">
+      <div class="page-head">
+        <span class="sec-chip">Section XI · Security &amp; Error Handling</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec11"><span class="roman">XI.</span>Error Handling, Security &amp; Compliance Matrix</h2>
+
+        <h3>1. Key Error Handling Rules (Built-In Safeguards)</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Scenario / Issue</th><th>System Response &amp; Solution</th></tr></thead>
+            <tbody>
+              <tr><td><b>Duplicate problem title by same student</b></td><td>Rejected automatically with <code>409 Conflict</code>; prompts student to provide a unique problem statement.</td></tr>
+              <tr><td><b>Matching title submitted by another student</b></td><td>Allowed but flagged with a <code>duplicatePeers</code> warning banner for faculty mentor review.</td></tr>
+              <tr><td><b>Owner attempts to award rubric marks</b></td><td>Blocked server-side with <code>403 Forbidden</code>; owners may only submit advisory outcome validation.</td></tr>
+              <tr><td><b>Repeated failed logins (brute force)</b></td><td>DB-backed account lockout after 8 failed attempts for 15 minutes + rate limiting.</td></tr>
+              <tr><td><b>Expired or reused owner magic link</b></td><td>Single-use SHA-256 hashed tokens expire after 30 minutes; rejected safely with clear sign-in guidance.</td></tr>
+              <tr><td><b>First login with temporary password</b></td><td>Server-side gate returns <code>403</code> on data APIs until user sets a new password (revoking prior sessions).</td></tr>
+              <tr><td><b>Unsupported or spoofed file upload</b></td><td>Validated by file magic bytes (not just filename extension) and capped at 4 MB.</td></tr>
+              <tr><td><b>Malicious CSV formula characters</b></td><td>All exported cells prefixed safely (<code>'</code> for <code>= + - @</code>) to prevent spreadsheet injection.</td></tr>
+              <tr><td><b>Malformed URL / route characters</b></td><td>Safe URI decoder returns <code>400 Bad Request</code> cleanly instead of crashing the server.</td></tr>
+              <tr><td><b>Google Apps Script email quota reached</b></td><td>Logged as failed inside <code>email_logs</code> and surfaced on Admin Overview for quick IT follow-up.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. Security, Privacy &amp; Accessibility Controls</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>Implemented Security Baseline (9/9 Tests Passing)</h4>
+            <ul style="padding-left:18px;margin:4px 0 0;">
+              <li>Password hashing with <code>scrypt</code> + per-user random salt.</li>
+              <li><code>HttpOnly</code>, <code>SameSite</code>, HTTPS-secure session cookies + HSTS.</li>
+              <li>CSRF validation using <code>Origin</code> with <code>Referer</code> fallback.</li>
+              <li>Strict role-checked pairings &amp; zero direct browser access to DB.</li>
+              <li><code>DEMO_MODE</code> disabled by default in production.</li>
+              <li><code>npm audit --omit=dev</code>: <b>0 vulnerabilities</b>.</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>Pre-Launch Hardening Tasks (Recommended)</h4>
+            <ul style="padding-left:18px;margin:4px 0 0;">
+              <li>Mirror security headers (CSP/HSTS/XFO) inside <code>vercel.json</code> for static assets.</li>
+              <li>Rotate <code>GAS_EMAIL_SECRET</code> once final production mailbox is set up.</li>
+              <li>Enable <code>DISABLE_AUTO_SEED=true</code> on Vercel after real users are imported.</li>
+              <li>Add distributed WAF / Redis rate limiting if cohort exceeds hundreds of concurrent users.</li>
+            </ul>
+          </div>
+        </div>
+        <h3>3. Accessibility, Device &amp; Browser Support Matrix</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Standard / Support Level</th><th>Benefit to Stakeholders</th></tr></thead>
+            <tbody>
+              <tr><td><b>Accessibility (WCAG-friendly)</b></td><td>High-contrast colors, semantic headings, keyboard navigation, skip link, visible focus rings, ARIA labels &amp; SVG titles.</td><td>Usable by students, faculty &amp; parents with varying comfort levels or assistive tools.</td></tr>
+              <tr><td><b>Responsive Screens</b></td><td>Desktop laptops, tablets &amp; smartphones (single Option 2 Portal UI + PWA shell).</td><td>No app-store install required; works smoothly on parents’ phones.</td></tr>
+              <tr><td><b>Supported Browsers</b></td><td>Latest Chrome, Microsoft Edge, Safari &amp; Firefox.</td><td>Zero plugin or IT workstation setup required across campus.</td></tr>
+              <tr><td><b>Low-Friction Offline Shell</b></td><td>Service worker caches UI shell assets (<code>sw.js</code>); drafts autosave in browser.</td><td>Prevents lost form typing during unstable campus/mobile networks.</td></tr>
+              <tr><td><b>Print / PDF Reports</b></td><td>Dedicated A4 print styles for both this FRD and the in-app Project Summary Report.</td><td>Easy to archive for HOD reviews, NAAC/NBA evidence &amp; parent sign-off discussions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 14</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+    <!-- ==================== XII. CHECKLIST & OPEN DECISIONS ==================== -->
+    <section class="page" id="sec-12" aria-labelledby="h-sec12">
+      <div class="page-head">
+        <span class="sec-chip">Section XII · Requirements Checklist &amp; Decisions</span>
+        <div class="wordmark sm">
+          <div class="wordmark-circle">JGi</div>
+          <div class="wordmark-text"><div class="big">JAIN</div><div class="tag">Deemed-to-be University</div></div>
+        </div>
+      </div>
+      <div class="page-body">
+        <h2 class="sec-title" id="h-sec12"><span class="roman">XII.</span>Requirements Gathering Checklist &amp; Open Decisions</h2>
+
+        <h3>1. Six Areas to Confirm Before Full Rollout</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>1. Academic Rules <span class="pill navy">CAO / HOD</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>100-mark weightage, pass marks, multi-problem scoring rule &amp; cap.</li>
+              <li>Standard track rubric (same vs modified).</li>
+              <li>Uniqueness scope (per student, per business, or whole cohort).</li>
+              <li>Fixed term dates, late penalty, extension authority &amp; appeal window (e.g. 7 days).</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>2. Business Owner / Family Rules <span class="pill navy">CAO / Legal</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>Advisory vs blocking when an owner does not respond at Week 14.</li>
+              <li>Allowed businesses (immediate family only vs relatives / local MSMEs).</li>
+              <li>Exact NDA wording and strict ₹ revenue / customer PII masking rules.</li>
+              <li>English only vs regional-language guidance / WhatsApp reminders.</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>3. Users, Scale &amp; Onboarding <span class="pill navy">Admin / Faculty</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>Expected students, mentors, owners &amp; cohorts per semester.</li>
+              <li>Max students per faculty mentor &amp; reassignment workflow.</li>
+              <li>Sample university Excel/CSV columns for bulk import.</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>4. Technology &amp; Integration <span class="pill gray">IT Team</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>Login method (SSO vs email/password + magic links).</li>
+              <li>Official sender domain/mailbox (raise daily quota beyond 100/day).</li>
+              <li>File/video limit (4 MB + YouTube/Drive vs paid Blob/S3).</li>
+              <li>Database choice (Turso vs MongoDB Atlas), billing owner &amp; ERP marks export format.</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>5. Security, Compliance &amp; Retention <span class="pill gray">IT / Legal</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>Data retention &amp; deletion period after graduation.</li>
+              <li>Backup frequency &amp; access rules for raw exports/audit logs.</li>
+              <li>Official university subdomain &amp; SSL approval.</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>6. Reporting &amp; Operations <span class="pill gray">HOD / Support</span></h4>
+            <ul style="padding-left:16px;margin:4px 0 0;">
+              <li>Required formats for HOD dashboards, NAAC/NBA evidence, and student certificates.</li>
+              <li>Support owner for locked accounts, failed emails &amp; parent queries.</li>
+              <li>Pilot cohort batch, start date &amp; success criteria for full launch.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>2. Eight Decisions to Record in the Meeting (Q1–Q8)</h3>
+        <p class="small no-print">Tick selections and type notes below — everything auto-saves in your browser and prints neatly when you click <b>Save / Print as PDF</b>.</p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Decision Item</th><th>Options</th><th>Agreed Note / Outcome</th><th>Owner</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><b>Q1</b></td>
+                <td><b>Multi-problem grading rule</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q1a"> Average of all</label>
+                  <label><input type="checkbox" data-k="q1b"> Best mark only</label>
+                  <label><input type="checkbox" data-k="q1c"> Separate grades</label>
+                  <label><input type="checkbox" data-k="q1d"> Max limit set</label>
+                </td>
+                <td><input class="note-in" data-k="q1n" placeholder="e.g. Max 2, take best score"></td>
+                <td>Shradha Mam / HOD</td>
+              </tr>
+              <tr>
+                <td><b>Q2</b></td>
+                <td><b>Problem uniqueness scope</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q2a"> Per student only</label>
+                  <label><input type="checkbox" data-k="q2b"> Per business (siblings)</label>
+                  <label><input type="checkbox" data-k="q2c"> Entire cohort</label>
+                </td>
+                <td><input class="note-in" data-k="q2n" placeholder="Block student; warn peer"></td>
+                <td>Shradha Mam / Jinto</td>
+              </tr>
+              <tr>
+                <td><b>Q3</b></td>
+                <td><b>Standard track rubric</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q3a"> Same 100 marks</label>
+                  <label><input type="checkbox" data-k="q3b"> Modified rubric</label>
+                </td>
+                <td><input class="note-in" data-k="q3n" placeholder="Specify changes if any"></td>
+                <td>Shradha Mam</td>
+              </tr>
+              <tr>
+                <td><b>Q4</b></td>
+                <td><b>Unresponsive owner at W14</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q4a"> Advisory (faculty finishes)</label>
+                  <label><input type="checkbox" data-k="q4b"> Blocking (HOD override)</label>
+                </td>
+                <td><input class="note-in" data-k="q4n" placeholder="Current: advisory"></td>
+                <td>HOD / Faculty</td>
+              </tr>
+              <tr>
+                <td><b>Q5</b></td>
+                <td><b>External MSMEs &amp; ₹ data rule</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q5a"> Relative/local MSME ok</label>
+                  <label><input type="checkbox" data-k="q5b"> Ban exact ₹ figures</label>
+                </td>
+                <td><input class="note-in" data-k="q5n" placeholder="Write privacy/NDA rule"></td>
+                <td>HOD / Legal</td>
+              </tr>
+              <tr>
+                <td><b>Q6</b></td>
+                <td><b>Login &amp; email setup</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q6a"> University SSO</label>
+                  <label><input type="checkbox" data-k="q6b"> Email + password</label>
+                </td>
+                <td><input class="note-in" data-k="q6n" placeholder="Official sender mailbox?"></td>
+                <td>IT / Admin</td>
+              </tr>
+              <tr>
+                <td><b>Q7</b></td>
+                <td><b>File size &amp; database</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q7a"> 4 MB + YouTube/Drive</label>
+                  <label><input type="checkbox" data-k="q7b"> Paid Blob / S3</label>
+                  <label><input type="checkbox" data-k="q7c"> Keep Turso / MongoDB?</label>
+                </td>
+                <td><input class="note-in" data-k="q7n" placeholder="Storage &amp; DB preference"></td>
+                <td>IT / Budget</td>
+              </tr>
+              <tr>
+                <td><b>Q8</b></td>
+                <td><b>Pilot cohort &amp; launch date</b></td>
+                <td class="opt-list">
+                  <label><input type="checkbox" data-k="q8a"> Pilot 1 section first</label>
+                  <label><input type="checkbox" data-k="q8b"> Full batch launch</label>
+                </td>
+                <td><input class="note-in" data-k="q8n" placeholder="Batch, start date &amp; mentors"></td>
+                <td>HOD</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="reset-note no-print">Prepared for JAIN (Deemed-to-be University), BBA Programme · Zero backend code changed for optional items (MongoDB Atlas / SSO / Blob).</p>
+      </div>
+      <div class="page-foot">
+        <span class="pg-num">Page 14</span>
+        <span>Family Business Project Portal – Functional Requirements · JAIN BBA</span>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+(function () {
+  var STORE_KEY = 'jain-fb-frd-notes-v1';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)); } catch (e) {}
+  }
+
+  document.querySelectorAll('[data-k]').forEach(function (el) {
+    var k = el.getAttribute('data-k');
+    if (el.type === 'checkbox') {
+      if (saved[k] === true) el.checked = true;
+      el.addEventListener('change', function () {
+        saved[k] = el.checked;
+        persist();
+      });
+    } else {
+      if (typeof saved[k] === 'string') el.value = saved[k];
+      el.addEventListener('input', function () {
+        saved[k] = el.value;
+        persist();
+      });
+    }
+  });
+
+  document.getElementById('printBtn').addEventListener('click', function () {
+    window.print();
+  });
+
+  document.getElementById('clearNotesBtn').addEventListener('click', function () {
+    if (!confirm('Clear all ticked checkboxes and notes saved in this browser?')) return;
+    saved = {};
+    persist();
+    document.querySelectorAll('[data-k]').forEach(function (el) {
+      if (el.type === 'checkbox') el.checked = false;
+      else el.value = '';
+    });
+  });
+})();
+</script>
+</body>
+</html>
