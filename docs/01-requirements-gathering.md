@@ -75,14 +75,50 @@ This document captures **what stakeholders must confirm, who does what, and what
 | Category | Requirement | Current Baseline |
 |---|---|---|
 | **Security** | Role isolation, no direct DB exposure, password hashing, CSRF, HSTS, CSP, magic-byte upload checks, CSV formula neutralization, account lockout | Implemented & tested (9/9 suite) |
-| **Privacy** | Mask customer PII & exact ₹ profit figures; role-scoped visibility of marks, ratings, and activity logs | Implemented; policy sign-off needed (§6) |
+| **Privacy** | Mask customer PII & exact ₹ profit figures; role-scoped visibility of marks, ratings, and activity logs | Implemented; policy sign-off needed (§7) |
 | **Usability** | Single consistent **Option 2 (Portal)** UI, mobile-responsive, accessible, draft autosave, PWA offline shell | Implemented |
 | **Performance** | Handle full BBA cohort concurrency on serverless hosting | Ready for pilot; external object storage recommended for large files |
 | **Auditability** | Every key change logged with actor, timestamp, audience & student reference | Implemented (`activity` + CSV export) |
 
 ---
 
-## 6. Open Questions for Tomorrow's Stakeholder Sign-Off
+## 6. Full Requirements Checklist (6 Areas to Gather)
+
+Use this checklist alongside Section 7 so nothing is missed before full batch rollout:
+
+1. **Academic Rules (CAO / HOD)**
+   - Exact weightage of the 100-mark rubric (`r1`–`r5`), pass marks, and multi-problem scoring rule (average, best score, separate credits, or max cap).
+   - Whether the Standard track shares the same rubric & 14-week timeline or uses a modified one.
+   - Duplicate problem uniqueness scope (per student, per business/siblings, or whole cohort).
+   - Fixed cohort dates, Week 1–14 milestones, late submission penalty, and who can grant extensions.
+   - Appeal window (e.g. 7 days), reviewer (mentor vs HOD), and re-evaluation rules.
+2. **Business Owner / Family Rules (CAO / Legal)**
+   - Mandatory vs advisory owner input when an owner is unresponsive.
+   - Allowed businesses (immediate family only vs relatives / local MSMEs).
+   - Data privacy & NDA wording (banning/masking exact ₹ revenue/profit and customer PII).
+   - Language & accessibility needs (English only vs regional-language guidance / WhatsApp-friendly reminders).
+3. **Users, Scale & Onboarding (Admin / Faculty)**
+   - Expected volume of students, mentors, owners, and cohorts per semester (drives free vs paid quotas).
+   - Max students per faculty mentor and reassignment process.
+   - Sample university Excel/CSV roster columns (register no., email, section, mentor) for bulk import.
+4. **Technology & Integration (IT Team)**
+   - Login method (university SSO vs email/password + magic links).
+   - Official sender domain/mailbox (to avoid spam and exceed free Gmail's 100/day limit).
+   - File & video limits (4 MB + YouTube/Drive links vs paid Blob/S3 storage).
+   - Database & hosting choice (Turso/SQLite vs MongoDB Atlas option) and account/billing ownership.
+   - Required CSV/Excel format for university ERP / exam portal marks import.
+5. **Security, Compliance & Data Retention (IT / Legal)**
+   - Data retention & deletion window after graduation.
+   - Backup frequency and access rules for raw exports & audit logs.
+   - Official university subdomain (e.g. `familybiz.jainuniversity.ac.in`) and SSL approval.
+6. **Reporting & Operations (HOD / Support)**
+   - Required formats for HOD dashboards, NAAC/NBA accreditation evidence exports, and student reports/certificates.
+   - Support owner for locked accounts, failed emails, and parent assistance during the pilot.
+   - Pilot batch, start date, and success criteria for full rollout.
+
+---
+
+## 7. Open Questions for Tomorrow's Stakeholder Sign-Off
 
 *Please record decisions directly during the meeting before syncing final technology setup:*
 
